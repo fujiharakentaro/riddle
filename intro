@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>どこからでもイントロドン（YouTube版）</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --ink: #1e2428;
+    --muted: #6e7a82;
+    --line: #dde2e6;
+    --accent: #e0521f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 16px;
+  }
+  .app { width: 100%; max-width: 520px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  input[type="text"] {
+    width: 100%;
+    font: inherit;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+  }
+
+  /* タイトル画面 */
+  .title-box {
+    text-align: center;
+    padding: 48px 24px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  .title-box h1 {
+    margin: 0 0 36px;
+    font-size: 1.55rem;
+    letter-spacing: .04em;
+  }
+  .btn-start {
+    display: block;
+    width: 100%;
+    max-width: 280px;
+    margin: 0 auto 20px;
+    padding: 18px;
+    font-size: 1.25rem;
+    border: 0;
+    border-radius: 14px;
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-setting-sm {
+    padding: 7px 16px;
+    font-size: .85rem;
+    color: var(--muted);
+    background: transparent;
+  }
+  .count-note {
+    margin: 12px 0 0;
+    font-size: .8rem;
+    color: var(--muted);
+  }
+
+  /* 共通ヘッダー */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .topbar .mini {
+    padding: 6px 12px;
+    font-size: .82rem;
+    color: var(--muted);
+    background: transparent;
+  }
+  .topbar .right { display: flex; gap: 6px; }
+  .answer-bar {
+    text-align: center;
+    font-size: .95rem;
+    font-weight: 700;
+    min-height: 1.5em;
+    margin-bottom: 10px;
+  }
+
+  /* 出題画面 */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 24px 20px;
+  }
+  .section + .section { margin-top: 26px; }
+  .label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: .92rem;
+    font-weight: 700;
+  }
+  .val {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-size: .88rem;
+  }
+  input[type="range"] {
+    width: 100%;
+    margin: 10px 0 8px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .chip {
+    padding: 7px 14px;
+    font-size: .88rem;
+    border-radius: 999px;
+  }
+  .chip.on {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  .play-wrap {
+    margin-top: 32px;
+    text-align: center;
+  }
+  .btn-play {
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.25rem;
+    box-shadow: 0 8px 24px rgba(224, 82, 31, .28);
+  }
+  .btn-play.playing {
+    background: var(--ink);
+    box-shadow: none;
+  }
+
+  /* 設定画面 */
+  .form { display: flex; flex-direction: column; gap: 10px; }
+  .range-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-add {
+    padding: 11px;
+    border: 0;
+    background: var(--ink);
+    color: #fff;
+    font-size: .95rem;
+  }
+  .err { color: #c22e2e; font-size: .82rem; min-height: 1.2em; }
+  .list {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow: auto;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .item .info { flex: 1; min-width: 0; }
+  .item .name {
+    font-size: .92rem;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .item .sub { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .item .del {
+    padding: 4px 10px;
+    font-size: .8rem;
+    color: #c22e2e;
+    border-color: #e6b8b8;
+  }
+
+  /* YouTubeプレイヤー（裏側で再生するため極小で隠す） */
+  #yt-wrap {
+    position: fixed;
+    left: -9999px;
+    bottom: 0;
+    width: 200px;
+    height: 200px;
+    opacity: 0.01;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 1. タイトル画面 -->
+  <section id="view-title" class="view active">
+    <div class="title-box">
+      <h1>どこからでもイントロドン</h1>
+      <button type="button" id="goPlay" class="btn-start">出題する</button>
+      <button type="button" id="goSettings" class="btn-setting-sm">設定</button>
+      <p id="songCountNote" class="count-note"></p>
+    </div>
+  </section>
+
+  <!-- 2. 出題画面 -->
+  <section id="view-play" class="view">
+    <div class="topbar">
+      <button type="button" class="mini" id="backFromPlay">← タイトル</button>
+      <div class="right">
+        <button type="button" class="mini" id="ansBtn">答え</button>
+        <button type="button" class="mini" id="nextBtn">次の曲</button>
+      </div>
+    </div>
+    <div id="answerBar" class="answer-bar"></div>
+
+    <div class="card">
+      <div class="section">
+        <div class="label-row">
+          <span>どこから再生するか</span>
+          <span class="val"><span id="startText">0:00</span>（範囲 <span id="rangeText">0:00〜0:00</span>）</span>
+        </div>
+        <input type="range" id="startSlider" min="0" max="0" step="0.5" value="0">
+        <div class="chips">
+          <button type="button" class="chip" id="posStart">最初から</button>
+          <button type="button" class="chip" id="posMid">真ん中</button>
+          <button type="button" class="chip" id="posRand">ランダム</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="label-row">
+          <span>何秒再生するか</span>
+          <span class="val"><span id="secText">1.0</span> 秒</span>
+        </div>
+        <div class="chips" id="secChips">
+          <button type="button" class="chip" data-sec="0.5">0.5秒</button>
+          <button type="button" class="chip on" data-sec="1">1秒</button>
+          <button type="button" class="chip" data-sec="2">2秒</button>
+          <button type="button" class="chip" data-sec="3">3秒</button>
+          <button type="button" class="chip" data-sec="5">5秒</button>
+          <button type="button" class="chip" data-sec="10">10秒</button>
+        </div>
+      </div>
+
+      <div class="play-wrap">
+        <button type="button" id="playBtn" class="btn-play">▶ 再生</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 設定画面 -->
+  <section id="view-settings" class="view">
+    <div class="topbar">
+      <button type="button" class="mini" id="backFromSettings">← タイトル</button>
+      <span class="val" id="settingsCount">0曲</span>
+    </div>
+    <div class="card">
+      <div class="form">
+        <input type="text" id="inUrl" placeholder="YouTubeのURLを貼り付け">
+        <input type="text" id="inTitle" placeholder="曲名（答えに表示されます）">
+        <div class="range-row">
+          <input type="text" id="inStart" placeholder="開始（例: 0 や 0:30）" value="0">
+          <span class="val">〜</span>
+          <input type="text" id="inEnd" placeholder="終了（例: 60 や 1:30）" value="60">
+        </div>
+        <button type="button" id="addBtn" class="btn-add">曲を追加</button>
+        <div id="errMsg" class="err"></div>
+      </div>
+      <div id="list" class="list"></div>
+    </div>
+  </section>
+
+</div>
+
+<div id="yt-wrap"><div id="yt-player"></div></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = "yt-introdon-songs-v1";
+
+  let songs = []; // { id, videoId, title, rangeStart, rangeEnd }
+  let current = null;
+  let startPos = 0;
+  let sec = 1;
+
+  let player = null;
+  let playerReady = false;
+  let isPlaying = false;
+  let stopTimer = null;
+
+  /* --- 保存・読み込み --- */
+  function loadSongs() {
+    try { songs = JSON.parse(localStorage.getItem(KEY) || "[]"); }
+    catch { songs = []; }
+  }
+  function saveSongs() {
+    try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch {}
+  }
+
+  /* --- ユーティリティ --- */
+  function extractVideoId(url) {
+    const s = (url || "").trim();
+    const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/);
+    if (m) return m[1];
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    return null;
+  }
+  function parseTime(str) {
+    const s = String(str || "").trim();
+    if (!s) return NaN;
+    if (s.includes(":")) {
+      const parts = s.split(":").map(Number);
+      if (parts.some(isNaN)) return NaN;
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      return NaN;
+    }
+    return Number(s);
+  }
+  function fmt(t) {
+    if (!isFinite(t) || t < 0) t = 0;
+    const m = Math.floor(t / 60);
+    const s = Math.floor(t % 60);
+    return `${m}:${String(s).padStart(2, "0")}`;
+  }
+  function maxStart() {
+    if (!current) return 0;
+    return Math.max(current.rangeStart, current.rangeEnd - sec);
+  }
+
+  /* --- YouTube IFrame API --- */
+  window.onYouTubeIframeAPIReady = () => {
+    player = new YT.Player("yt-player", {
+      height: "200",
+      width: "200",
+      playerVars: { controls: 0, disablekb: 1, rel: 0, playsinline: 1 },
+      events: {
+        onReady: () => { playerReady = true; },
+        onStateChange: e => {
+          // 実際に再生が始まってから指定秒数カウント開始
+          if (e.data === YT.PlayerState.PLAYING && isPlaying) {
+            clearTimeout(stopTimer);
+            stopTimer = setTimeout(stop, sec * 1000);
+          }
+        },
+        onError: () => {
+          stop();
+          $("answerBar").textContent = "この動画は再生できませんでした（埋め込み制限など）";
+        }
+      }
+    });
+  };
+
+  function show(viewId) {
+    stop();
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === viewId));
+    render();
+  }
+
+  function stop() {
+    clearTimeout(stopTimer);
+    stopTimer = null;
+    isPlaying = false;
+    if (playerReady && player && player.pauseVideo) {
+      try { player.pauseVideo(); } catch {}
+    }
+    $("playBtn").classList.remove("playing");
+    $("playBtn").textContent = "▶ 再生";
+  }
+
+  function pickRandom() {
+    if (!songs.length) { current = null; return; }
+    stop();
+    const pool = songs.length > 1 ? songs.filter(s => !current || s.id !== current.id) : songs;
+    current = pool[Math.floor(Math.random() * pool.length)];
+    startPos = current.rangeStart;
+    $("answerBar").textContent = "";
+    if (playerReady && player) {
+      player.cueVideoById({ videoId: current.videoId, startSeconds: startPos });
+    }
+    render();
+  }
+
+  function play() {
+    if (!current || !playerReady) return;
+    if (isPlaying) { stop(); return; }
+    isPlaying = true;
+    $("playBtn").classList.add("playing");
+    $("playBtn").textContent = "■ 停止";
+    const pos = Math.min(Math.max(startPos, current.rangeStart), maxStart());
+    player.loadVideoById({ videoId: current.videoId, startSeconds: pos });
+  }
+
+  function render() {
+    // タイトル画面
+    $("goPlay").disabled = songs.length === 0;
+    $("songCountNote").textContent = songs.length ? `登録済み：${songs.length}曲` : "まずは「設定」から曲を追加してください";
+
+    // 出題画面
+    if (current) {
+      const min = current.rangeStart;
+      const max = maxStart();
+      if (startPos < min) startPos = min;
+      if (startPos > max) startPos = max;
+      $("startSlider").min = min;
+      $("startSlider").max = max;
+      $("startSlider").value = startPos;
+      $("startText").textContent = fmt(startPos);
+      $("rangeText").textContent = `${fmt(current.rangeStart)}〜${fmt(current.rangeEnd)}`;
+    }
+    $("secText").textContent = sec.toFixed(1);
+
+    // 設定画面
+    $("settingsCount").textContent = `${songs.length}曲`;
+    const list = $("list");
+    list.innerHTML = "";
+    songs.forEach(s => {
+      const div = document.createElement("div");
+      div.className = "item";
+      div.innerHTML = `
+        <div class="info">
+          <div class="name"></div>
+          <div class="sub">${fmt(s.rangeStart)} 〜 ${fmt(s.rangeEnd)}</div>
+        </div>
+        <button type="button" class="del">削除</button>
+      `;
+      div.querySelector(".name").textContent = s.title;
+      div.querySelector(".del").onclick = () => {
+        songs = songs.filter(x => x.id !== s.id);
+        saveSongs();
+        if (current && current.id === s.id) current = null;
+        render();
+      };
+      list.appendChild(div);
+    });
+  }
+
+  // 画面遷移
+  $("goPlay").onclick = () => { pickRandom(); show("view-play"); };
+  $("goSettings").onclick = () => show("view-settings");
+  $("backFromPlay").onclick = () => show("view-title");
+  $("backFromSettings").onclick = () => show("view-title");
+
+  // 出題操作
+  $("startSlider").oninput = e => { startPos = parseFloat(e.target.value) || 0; render(); };
+  $("posStart").onclick = () => { if (current) { startPos = current.rangeStart; render(); } };
+  $("posMid").onclick = () => { if (current) { startPos = (current.rangeStart + maxStart()) / 2; render(); } };
+  $("posRand").onclick = () => {
+    if (current) {
+      startPos = current.rangeStart + Math.random() * (maxStart() - current.rangeStart);
+      render();
+    }
+  };
+
+  $("secChips").onclick = e => {
+    const b = e.target.closest("[data-sec]");
+    if (!b) return;
+    sec = parseFloat(b.dataset.sec);
+    $("secChips").querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b));
+    render();
+  };
+
+  $("playBtn").onclick = play;
+  $("ansBtn").onclick = () => { if (current) $("answerBar").textContent = current.title; };
+  $("nextBtn").onclick = pickRandom;
+
+  // 設定：曲の追加
+  $("addBtn").onclick = () => {
+    const videoId = extractVideoId($("inUrl").value);
+    const title = $("inTitle").value.trim() || `YouTube (${videoId || ""})`;
+    const rangeStart = parseTime($("inStart").value);
+    const rangeEnd = parseTime($("inEnd").value);
+
+    if (!videoId) { $("errMsg").textContent = "YouTubeのURLが正しくありません"; return; }
+    if (isNaN(rangeStart) || isNaN(rangeEnd) || rangeStart < 0 || rangeEnd <= rangeStart) {
+      $("errMsg").textContent = "開始・終了の秒数を正しく入力してください";
+      return;
+    }
+
+    $("errMsg").textContent = "";
+    songs.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+      videoId,
+      title,
+      rangeStart,
+      rangeEnd
+    });
+    saveSongs();
+    $("inUrl").value = "";
+    $("inTitle").value = "";
+    render();
+  };
+
+  // Spaceキーで再生・停止
+  document.addEventListener("keydown", e => {
+    if ($("view-play").classList.contains("active") && e.code === "Space") {
+      e.preventDefault();
+      play();
+    }
+  });
+
+  loadSongs();
+  render();
+})();
+</script>
+</body>
+</html>
