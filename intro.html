@@ -25,7 +25,7 @@
     align-items: center;
     padding: 20px 16px;
   }
-  .app { width: 100%; max-width: 520px; }
+  .app { width: 100%; max-width: 540px; }
   .view { display: none; }
   .view.active { display: block; }
 
@@ -38,7 +38,7 @@
     color: var(--ink);
     font-weight: 700;
   }
-  button:disabled { opacity: .4; cursor: not-allowed; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
   input[type="text"] {
     width: 100%;
     font: inherit;
@@ -99,7 +99,7 @@
     color: var(--muted);
     background: transparent;
   }
-  .topbar .right { display: flex; gap: 6px; }
+  .topbar .right { display: flex; align-items: center; gap: 6px; }
   .answer-bar {
     text-align: center;
     font-size: .95rem;
@@ -126,7 +126,7 @@
   .val {
     font-variant-numeric: tabular-nums;
     color: var(--muted);
-    font-size: .88rem;
+    font-size: .86rem;
   }
   input[type="range"] {
     width: 100%;
@@ -189,19 +189,42 @@
     margin-top: 16px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    max-height: 280px;
+    gap: 10px;
+    max-height: 340px;
     overflow: auto;
   }
   .item {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 9px 12px;
+    padding: 10px;
     border: 1px solid var(--line);
     border-radius: 10px;
   }
+  .order-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .order-btns button {
+    padding: 2px 7px;
+    font-size: .75rem;
+    border-radius: 6px;
+    line-height: 1.3;
+  }
   .item .info { flex: 1; min-width: 0; }
+  .item .head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .item .no {
+    font-size: .78rem;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
   .item .name {
     font-size: .92rem;
     font-weight: 700;
@@ -209,15 +232,25 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .item .sub { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .item .edit-range {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .item .edit-range input {
+    width: 78px;
+    padding: 4px 7px;
+    font-size: .82rem;
+    font-variant-numeric: tabular-nums;
+  }
   .item .del {
-    padding: 4px 10px;
+    padding: 6px 10px;
     font-size: .8rem;
     color: #c22e2e;
     border-color: #e6b8b8;
   }
 
-  /* YouTubeプレイヤー（裏側で再生するため極小で隠す） */
+  /* YouTubeプレイヤー（裏側で再生） */
   #yt-wrap {
     position: fixed;
     left: -9999px;
@@ -247,6 +280,7 @@
     <div class="topbar">
       <button type="button" class="mini" id="backFromPlay">← タイトル</button>
       <div class="right">
+        <span class="val" id="qIndex"></span>
         <button type="button" class="mini" id="ansBtn">答え</button>
         <button type="button" class="mini" id="nextBtn">次の曲</button>
       </div>
@@ -321,7 +355,7 @@
   const KEY = "yt-introdon-songs-v1";
 
   let songs = []; // { id, videoId, title, rangeStart, rangeEnd }
-  let current = null;
+  let currentIndex = 0;
   let startPos = 0;
   let sec = 1;
 
@@ -330,7 +364,8 @@
   let isPlaying = false;
   let stopTimer = null;
 
-  /* --- 保存・読み込み --- */
+  const current = () => songs[currentIndex] || null;
+
   function loadSongs() {
     try { songs = JSON.parse(localStorage.getItem(KEY) || "[]"); }
     catch { songs = []; }
@@ -339,7 +374,6 @@
     try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch {}
   }
 
-  /* --- ユーティリティ --- */
   function extractVideoId(url) {
     const s = (url || "").trim();
     const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/);
@@ -366,11 +400,11 @@
     return `${m}:${String(s).padStart(2, "0")}`;
   }
   function maxStart() {
-    if (!current) return 0;
-    return Math.max(current.rangeStart, current.rangeEnd - sec);
+    const c = current();
+    if (!c) return 0;
+    return Math.max(c.rangeStart, c.rangeEnd - sec);
   }
 
-  /* --- YouTube IFrame API --- */
   window.onYouTubeIframeAPIReady = () => {
     player = new YT.Player("yt-player", {
       height: "200",
@@ -379,7 +413,6 @@
       events: {
         onReady: () => { playerReady = true; },
         onStateChange: e => {
-          // 実際に再生が始まってから指定秒数カウント開始
           if (e.data === YT.PlayerState.PLAYING && isPlaying) {
             clearTimeout(stopTimer);
             stopTimer = setTimeout(stop, sec * 1000);
@@ -387,7 +420,7 @@
         },
         onError: () => {
           stop();
-          $("answerBar").textContent = "この動画は再生できませんでした（埋め込み制限など）";
+          $("answerBar").textContent = "この動画は再生できませんでした";
         }
       }
     });
@@ -410,27 +443,38 @@
     $("playBtn").textContent = "▶ 再生";
   }
 
-  function pickRandom() {
-    if (!songs.length) { current = null; return; }
+  function loadQuestion(idx) {
+    if (!songs.length) return;
     stop();
-    const pool = songs.length > 1 ? songs.filter(s => !current || s.id !== current.id) : songs;
-    current = pool[Math.floor(Math.random() * pool.length)];
-    startPos = current.rangeStart;
+    currentIndex = ((idx % songs.length) + songs.length) % songs.length;
+    const c = current();
+    startPos = c.rangeStart;
     $("answerBar").textContent = "";
     if (playerReady && player) {
-      player.cueVideoById({ videoId: current.videoId, startSeconds: startPos });
+      player.cueVideoById({ videoId: c.videoId, startSeconds: startPos });
     }
     render();
   }
 
   function play() {
-    if (!current || !playerReady) return;
+    const c = current();
+    if (!c || !playerReady) return;
     if (isPlaying) { stop(); return; }
     isPlaying = true;
     $("playBtn").classList.add("playing");
     $("playBtn").textContent = "■ 停止";
-    const pos = Math.min(Math.max(startPos, current.rangeStart), maxStart());
-    player.loadVideoById({ videoId: current.videoId, startSeconds: pos });
+    const pos = Math.min(Math.max(startPos, c.rangeStart), maxStart());
+    player.loadVideoById({ videoId: c.videoId, startSeconds: pos });
+  }
+
+  function moveSong(idx, dir) {
+    const to = idx + dir;
+    if (to < 0 || to >= songs.length) return;
+    const tmp = songs[idx];
+    songs[idx] = songs[to];
+    songs[to] = tmp;
+    saveSongs();
+    render();
   }
 
   function render() {
@@ -439,16 +483,18 @@
     $("songCountNote").textContent = songs.length ? `登録済み：${songs.length}曲` : "まずは「設定」から曲を追加してください";
 
     // 出題画面
-    if (current) {
-      const min = current.rangeStart;
+    const c = current();
+    if (c) {
+      const min = c.rangeStart;
       const max = maxStart();
       if (startPos < min) startPos = min;
       if (startPos > max) startPos = max;
+      $("qIndex").textContent = `${currentIndex + 1} / ${songs.length}`;
       $("startSlider").min = min;
       $("startSlider").max = max;
       $("startSlider").value = startPos;
       $("startText").textContent = fmt(startPos);
-      $("rangeText").textContent = `${fmt(current.rangeStart)}〜${fmt(current.rangeEnd)}`;
+      $("rangeText").textContent = `${fmt(c.rangeStart)}〜${fmt(c.rangeEnd)}`;
     }
     $("secText").textContent = sec.toFixed(1);
 
@@ -456,21 +502,56 @@
     $("settingsCount").textContent = `${songs.length}曲`;
     const list = $("list");
     list.innerHTML = "";
-    songs.forEach(s => {
+    songs.forEach((s, i) => {
       const div = document.createElement("div");
       div.className = "item";
       div.innerHTML = `
+        <div class="order-btns">
+          <button type="button" class="up" ${i === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="down" ${i === songs.length - 1 ? "disabled" : ""}>↓</button>
+        </div>
         <div class="info">
-          <div class="name"></div>
-          <div class="sub">${fmt(s.rangeStart)} 〜 ${fmt(s.rangeEnd)}</div>
+          <div class="head">
+            <span class="no">${i + 1}.</span>
+            <span class="name"></span>
+          </div>
+          <div class="edit-range">
+            <input type="text" class="ed-start" value="${fmt(s.rangeStart)}" aria-label="開始時間">
+            <span class="val">〜</span>
+            <input type="text" class="ed-end" value="${fmt(s.rangeEnd)}" aria-label="終了時間">
+          </div>
         </div>
         <button type="button" class="del">削除</button>
       `;
       div.querySelector(".name").textContent = s.title;
+      div.querySelector(".up").onclick = () => moveSong(i, -1);
+      div.querySelector(".down").onclick = () => moveSong(i, 1);
+
+      const edStart = div.querySelector(".ed-start");
+      const edEnd = div.querySelector(".ed-end");
+      const applyRange = () => {
+        const ns = parseTime(edStart.value);
+        const ne = parseTime(edEnd.value);
+        if (!isNaN(ns) && !isNaN(ne) && ns >= 0 && ne > ns) {
+          s.rangeStart = ns;
+          s.rangeEnd = ne;
+          saveSongs();
+          edStart.value = fmt(ns);
+          edEnd.value = fmt(ne);
+          $("errMsg").textContent = "";
+        } else {
+          edStart.value = fmt(s.rangeStart);
+          edEnd.value = fmt(s.rangeEnd);
+          $("errMsg").textContent = "開始・終了の秒数が正しくありません";
+        }
+      };
+      edStart.onchange = applyRange;
+      edEnd.onchange = applyRange;
+
       div.querySelector(".del").onclick = () => {
-        songs = songs.filter(x => x.id !== s.id);
+        songs.splice(i, 1);
         saveSongs();
-        if (current && current.id === s.id) current = null;
+        if (currentIndex >= songs.length) currentIndex = 0;
         render();
       };
       list.appendChild(div);
@@ -478,18 +559,19 @@
   }
 
   // 画面遷移
-  $("goPlay").onclick = () => { pickRandom(); show("view-play"); };
+  $("goPlay").onclick = () => { loadQuestion(0); show("view-play"); };
   $("goSettings").onclick = () => show("view-settings");
   $("backFromPlay").onclick = () => show("view-title");
   $("backFromSettings").onclick = () => show("view-title");
 
   // 出題操作
   $("startSlider").oninput = e => { startPos = parseFloat(e.target.value) || 0; render(); };
-  $("posStart").onclick = () => { if (current) { startPos = current.rangeStart; render(); } };
-  $("posMid").onclick = () => { if (current) { startPos = (current.rangeStart + maxStart()) / 2; render(); } };
+  $("posStart").onclick = () => { const c = current(); if (c) { startPos = c.rangeStart; render(); } };
+  $("posMid").onclick = () => { const c = current(); if (c) { startPos = (c.rangeStart + maxStart()) / 2; render(); } };
   $("posRand").onclick = () => {
-    if (current) {
-      startPos = current.rangeStart + Math.random() * (maxStart() - current.rangeStart);
+    const c = current();
+    if (c) {
+      startPos = c.rangeStart + Math.random() * (maxStart() - c.rangeStart);
       render();
     }
   };
@@ -503,8 +585,8 @@
   };
 
   $("playBtn").onclick = play;
-  $("ansBtn").onclick = () => { if (current) $("answerBar").textContent = current.title; };
-  $("nextBtn").onclick = pickRandom;
+  $("ansBtn").onclick = () => { const c = current(); if (c) $("answerBar").textContent = c.title; };
+  $("nextBtn").onclick = () => loadQuestion(currentIndex + 1);
 
   // 設定：曲の追加
   $("addBtn").onclick = () => {
