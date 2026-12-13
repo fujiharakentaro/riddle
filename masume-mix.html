@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>マス目動画ミックス</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#000;color:#eee;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+  button{font:inherit;cursor:pointer}
+
+  /* ===== 本番画面 ===== */
+  #stage{position:absolute;background:#000;overflow:hidden}
+  #players{position:absolute;inset:0;visibility:hidden}
+  #players.on{visibility:visible}
+  .pwrap{position:absolute;inset:0;pointer-events:none}
+  .pwrap iframe,.pwrap>div{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+  #covers,#hits{position:absolute;inset:0;display:grid}
+  .cover{background:#000;transition:opacity .45s}
+  .cover.open{opacity:0}
+  .hit{position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;
+       font-weight:700;color:rgba(255,255,255,.55);user-select:none}
+  #hits.lines .hit{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+  #hits:not(.nums) .num{display:none}
+  .hit.open .num,.hit.none .num{display:none}
+  .hit.none{cursor:default}
+
+  #bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;
+       background:rgba(20,20,20,.92);border:1px solid #333;border-radius:10px;padding:6px 8px;
+       opacity:0;transition:opacity .3s;z-index:10}
+  body.showbar #bar,#bar:hover{opacity:1}
+  #bar button{white-space:nowrap;background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:6px;padding:6px 12px;font-size:14px}
+  #bar button:hover{background:#3a3a3a}
+  #bar .main{background:#c0392b;border-color:#c0392b}
+  #msg{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.8);
+       padding:6px 14px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none}
+  #msg.on{opacity:1}
+
+  /* ===== 設定画面 ===== */
+  #settings{position:fixed;inset:0;background:#15161a;z-index:30;display:none;overflow:auto}
+  #settings.on{display:block}
+  .sw{max-width:1200px;margin:0 auto;padding:20px 24px 60px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  h1{font-size:20px;grid-column:1/-1;display:flex;align-items:center;gap:12px}
+  h1 .sp{flex:1}
+  h2{font-size:15px;margin:0 0 10px;color:#aaa}
+  .card{background:#1e2026;border:1px solid #2c2f37;border-radius:10px;padding:16px}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+  input[type=text],input[type=number]{background:#111;border:1px solid #3a3d46;color:#eee;border-radius:6px;padding:6px 8px;font:inherit;font-size:14px}
+  input[type=number]{width:64px}
+  .btn{background:#2c2f37;color:#eee;border:1px solid #444;border-radius:6px;padding:6px 12px;font-size:14px}
+  .btn:hover{background:#383c46}
+  .btn.pri{background:#c0392b;border-color:#c0392b}
+  .btn.sel{outline:2px solid #fff;outline-offset:1px}
+  .vrow{display:grid;grid-template-columns:26px 1fr 70px 46px 28px;gap:6px;align-items:center;margin-bottom:6px}
+  .vrow .chip{width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#000}
+  .vrow input[type=text]{width:100%}
+  .vrow input[type=number]{width:70px}
+  .vhead{font-size:12px;color:#888}
+  .note{font-size:12px;color:#888;line-height:1.6}
+  #brushes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .brush{width:38px;height:34px;border-radius:6px;border:1px solid #555;font-weight:700;color:#000}
+  .brush.none{background:#000;color:#888;width:auto;padding:0 10px}
+  #editor{display:grid;gap:3px;user-select:none;aspect-ratio:16/9;width:100%;background:#000;padding:3px;border-radius:6px}
+  .ecell{position:relative;border-radius:3px;display:flex;align-items:center;justify-content:center;
+         font-size:12px;font-weight:700;cursor:pointer;background:#222;color:#000}
+  .ecell.unset{color:#555}
+  .ecell.closed{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.55) 0 6px,rgba(0,0,0,.2) 6px 12px)}
+  .ecell .st{position:absolute;right:3px;bottom:2px;font-size:10px}
+  .tabs{display:flex;gap:6px;margin-bottom:10px}
+  label.ck{display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:6px}
+  .full{grid-column:1/-1}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="players"></div>
+  <div id="covers"></div>
+  <div id="hits"></div>
+</div>
+
+<div id="bar">
+  <button class="main" id="bStart">▶ スタート</button>
+  <button id="bPause">⏸ 一時停止</button>
+  <button id="bOpenAll">全部開く</button>
+  <button id="bReset">初期の開閉に戻す</button>
+  <button id="bSet">⚙ 設定</button>
+</div>
+<div id="msg"></div>
+
+<div id="settings">
+  <div class="sw">
+    <h1>マス目動画ミックス 設定 <span class="sp"></span>
+      <button class="btn" id="bExport">設定を書き出す</button>
+      <button class="btn" id="bImport">読み込む</button>
+      <input type="file" id="fImport" accept=".json,application/json" hidden>
+      <button class="btn pri" id="bApply">反映して閉じる</button>
+    </h1>
+
+    <div class="card">
+      <h2>動画（最大12本）</h2>
+      <div class="vrow vhead"><span>#</span><span>YouTubeのURL または 動画ID</span><span>開始秒</span><span>音</span><span></span></div>
+      <div id="vlist"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="bAddV">＋ 動画を追加</button>
+        <label class="ck" style="margin:0 0 0 auto"><input type="radio" name="aud" value="-1" id="audNone"> 音なし</label>
+      </div>
+      <p class="note">URLの「&t=30」も開始秒として読み取ります。音を出せるのは1本だけです（ブラウザの決まりで、ほかの動画はミュートで流します）。埋め込みが禁止されている動画は映りません。</p>
+    </div>
+
+    <div class="card">
+      <h2>マス目</h2>
+      <div class="row">
+        <span>行</span><input type="number" id="nRows" min="1" max="12">
+        <span>列</span><input type="number" id="nCols" min="1" max="16">
+      </div>
+      <label class="ck"><input type="checkbox" id="cLoop"> 動画が終わったら開始秒から繰り返す</label>
+      <label class="ck"><input type="checkbox" id="cLines"> 本番でマスの線を表示</label>
+      <label class="ck"><input type="checkbox" id="cNums"> 本番で閉じているマスに番号を表示</label>
+      <p class="note">本番画面の操作：マスをクリックで開閉／Space＝スタート・一時停止／A＝全部開く／R＝初期の開閉に戻す／L＝線／N＝番号／S＝設定</p>
+    </div>
+
+    <div class="card full">
+      <div class="tabs">
+        <button class="btn sel" id="mPaint">① 動画を割り当てる</button>
+        <button class="btn" id="mOpen">② 最初から開いているマスを決める</button>
+      </div>
+      <div id="paintTools">
+        <div id="brushes"></div>
+        <div class="row">
+          <button class="btn" id="bFillAll">選んだ動画で全マスを塗る</button>
+          <p class="note">動画を選んでマスをクリック（ドラッグで連続塗り）。「なし」のマスは常に黒です。</p>
+        </div>
+      </div>
+      <div id="openTools" style="display:none">
+        <div class="row">
+          <button class="btn" id="bAllOpen">全部「開」にする</button>
+          <button class="btn" id="bAllClosed">全部「閉」にする</button>
+          <p class="note">クリック（ドラッグ可）で 開⇔閉 を切り替え。斜線のマスは最初は黒で、本番でクリックすると開きます。</p>
+        </div>
+      </div>
+      <div id="editor"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS=['#ff6b6b','#ffd93d','#6bcB77','#4d96ff','#c77dff','#ff9f45','#2ec4b6','#f72585','#b5e48c','#a0c4ff','#e9c46a','#adb5bd'];
+const KEY='masume-douga-mix-v1';
+const $=id=>document.getElementById(id);
+
+let cfg=load();
+let play={open:[],started:false,playing:false};
+let players=[], playerVids=[];
+
+function defCfg(){
+  return {rows:5,cols:5,loop:true,lines:true,nums:true,audio:-1,
+    videos:[{url:'',start:0},{url:'',start:0}],
+    cells:Array.from({length:25},()=>({v:-1,open:false}))};
+}
+function load(){
+  try{const c=JSON.parse(localStorage.getItem(KEY));if(c&&c.cells)return c;}catch(e){}
+  return defCfg();
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(cfg));}
+
+function parseVid(s){
+  s=(s||'').trim(); if(!s)return null;
+  let id=null,t=0;
+  if(/^[\w-]{11}$/.test(s)) id=s;
+  else{
+    try{
+      const u=new URL(s.startsWith('http')?s:'https://'+s);
+      if(u.hostname.includes('youtu.be')) id=u.pathname.slice(1,12);
+      else if(u.searchParams.get('v')) id=u.searchParams.get('v');
+      else{const m=u.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/); if(m)id=m[2];}
+      const tt=u.searchParams.get('t')||u.searchParams.get('start');
+      if(tt){const m=tt.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/); if(m)t=(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0);}
+    }catch(e){}
+  }
+  return id?{id,t}:null;
+}
+function vInfo(i){
+  const v=cfg.videos[i]; if(!v)return null;
+  const p=parseVid(v.url); if(!p)return null;
+  const start=(v.start!==''&&v.start!=null&&+v.start>0)?+v.start:p.t;
+  return {id:p.id,start};
+}
+
+/* ===== 本番画面のレイアウト ===== */
+function layout(){
+  const W=innerWidth,H=innerHeight;
+  let w=W,h=W*9/16; if(h>H){h=H;w=H*16/9;}
+  const st=$('stage');
+  st.style.width=w+'px';st.style.height=h+'px';
+  st.style.left=(W-w)/2+'px';st.style.top=(H-h)/2+'px';
+  applyClips(w,h);
+}
+function applyClips(w,h){
+  if(w==null){const r=$('stage').getBoundingClientRect();w=r.width;h=r.height;}
+  const cw=w/cfg.cols,ch=h/cfg.rows;
+  players.forEach((p,vi)=>{
+    const wrap=$('pw'+vi); if(!wrap)return;
+    let d='';
+    cfg.cells.forEach((c,i)=>{
+      if(c.v!==vi)return;
+      const r=Math.floor(i/cfg.cols),col=i%cfg.cols;
+      const x=Math.floor(col*cw),y=Math.floor(r*ch),x2=Math.ceil((col+1)*cw),y2=Math.ceil((r+1)*ch);
+      d+=`M${x} ${y}H${x2}V${y2}H${x}Z`;
+    });
+    wrap.style.clipPath=d?`path('${d}')`:'inset(100%)';
+  });
+}
+
+function buildGrid(){
+  const tmpl=`repeat(${cfg.cols},1fr)`,tmplR=`repeat(${cfg.rows},1fr)`;
+  const cv=$('covers'),ht=$('hits');
+  [cv,ht].forEach(e=>{e.innerHTML='';e.style.gridTemplateColumns=tmpl;e.style.gridTemplateRows=tmplR;});
+  const fs=Math.max(12,Math.min(innerWidth/cfg.cols,innerHeight/cfg.rows)*0.28);
+  cfg.cells.forEach((c,i)=>{
+    const a=document.createElement('div');a.className='cover';cv.appendChild(a);
+    const b=document.createElement('div');b.className='hit';b.style.fontSize=fs+'px';
+    b.innerHTML=`<span class="num">${i+1}</span>`;
+    b.onclick=()=>{if(c.v<0)return;play.open[i]=!play.open[i];paintOpen();};
+    ht.appendChild(b);
+  });
+  ht.classList.toggle('lines',cfg.lines);ht.classList.toggle('nums',cfg.nums);
+  paintOpen();
+}
+function paintOpen(){
+  const cv=$('covers').children,ht=$('hits').children;
+  cfg.cells.forEach((c,i)=>{
+    const o=!!play.open[i]&&c.v>=0;
+    cv[i].classList.toggle('open',o);ht[i].classList.toggle('open',o);ht[i].classList.toggle('none',c.v<0);
+  });
+}
+function resetOpen(){play.open=cfg.cells.map(c=>c.open);paintOpen();}
+
+/* ===== YouTube ===== */
+let ytReady=false,pendingBuild=false;
+window.onYouTubeIframeAPIReady=()=>{ytReady=true;if(pendingBuild){pendingBuild=false;buildPlayers();}};
+(function(){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);})();
+
+function buildPlayers(){
+  if(!ytReady){pendingBuild=true;return;}
+  players.forEach(p=>{try{p.destroy();}catch(e){}});
+  players=[];playerVids=[];
+  const box=$('players');box.innerHTML='';box.classList.remove('on');
+  play.started=false;play.playing=false;
+  cfg.videos.forEach((v,vi)=>{
+    const info=vInfo(vi);
+    const used=cfg.cells.some(c=>c.v===vi);
+    const wrap=document.createElement('div');wrap.className='pwrap';wrap.id='pw'+vi;
+    const inner=document.createElement('div');wrap.appendChild(inner);box.appendChild(wrap);
+    if(!info||!used){players[vi]=null;return;}
+    playerVids[vi]=info;
+    players[vi]=new YT.Player(inner,{
+      videoId:info.id,width:'100%',height:'100%',
+      playerVars:{controls:0,disablekb:1,rel:0,playsinline:1,mute:1,fs:0,iv_load_policy:3,modestbranding:1,start:Math.floor(info.start),origin:location.origin==='null'?undefined:location.origin},
+      events:{
+        onReady:e=>{e.target.mute();},
+        onStateChange:e=>{if(e.data===0&&cfg.loop){e.target.seekTo(info.start,true);e.target.playVideo();}},
+        onError:e=>toast(`動画${vi+1}が再生できません（エラー${e.data}）`)
+      }
+    });
+  });
+  layout();
+}
+function each(fn){players.forEach((p,i)=>{if(p&&p.playVideo)try{fn(p,i);}catch(e){}});}
+function start(){
+  if(!players.some(p=>p)){toast('動画が割り当てられていません（S で設定）');return;}
+  each((p,i)=>{
+    p.seekTo(playerVids[i].start,true);
+    if(i===cfg.audio){p.unMute();p.setVolume(100);}else p.mute();
+    p.playVideo();
+  });
+  $('players').classList.add('on');play.started=true;play.playing=true;
+}
+function togglePause(){
+  if(!play.started){start();return;}
+  if(play.playing){each(p=>p.pauseVideo());play.playing=false;}
+  else{each(p=>p.playVideo());play.playing=true;}
+}
+
+/* ===== 操作 ===== */
+function toast(t){const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>m.classList.remove('on'),2500);}
+$('bStart').onclick=start;
+$('bPause').onclick=togglePause;
+$('bOpenAll').onclick=()=>{play.open=cfg.cells.map(()=>true);paintOpen();};
+$('bReset').onclick=resetOpen;
+$('bSet').onclick=openSettings;
+let barT;
+addEventListener('mousemove',()=>{document.body.classList.add('showbar');clearTimeout(barT);barT=setTimeout(()=>document.body.classList.remove('showbar'),1800);});
+addEventListener('keydown',e=>{
+  if($('settings').classList.contains('on')){if(e.key==='Escape')applySettings();return;}
+  const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault();togglePause();}
+  else if(k==='a')$('bOpenAll').click();
+  else if(k==='r')resetOpen();
+  else if(k==='l'){cfg.lines=!cfg.lines;save();$('hits').classList.toggle('lines',cfg.lines);}
+  else if(k==='n'){cfg.nums=!cfg.nums;save();$('hits').classList.toggle('nums',cfg.nums);}
+  else if(k==='s')openSettings();
+});
+addEventListener('resize',()=>{layout();buildGrid();});
+
+/* ===== 設定画面 ===== */
+let brush=0,mode='paint',drag=false,dragVal=null;
+let snapVideos='';
+function openSettings(){
+  each(p=>p.pauseVideo());play.playing=false;
+  snapVideos=JSON.stringify(cfg.videos.map((v,i)=>vInfo(i)));
+  $('nRows').value=cfg.rows;$('nCols').value=cfg.cols;
+  $('cLoop').checked=cfg.loop;$('cLines').checked=cfg.lines;$('cNums').checked=cfg.nums;
+  renderVlist();renderBrushes();renderEditor();
+  $('settings').classList.add('on');
+}
+function renderVlist(){
+  const box=$('vlist');box.innerHTML='';
+  cfg.videos.forEach((v,i)=>{
+    const r=document.createElement('div');r.className='vrow';
+    r.innerHTML=`<span class="chip" style="background:${COLORS[i]}">${i+1}</span>
+      <input type="text" value="${(v.url||'').replace(/"/g,'&quot;')}" placeholder="https://www.youtube.com/watch?v=...">
+      <input type="number" min="0" step="0.5" value="${v.start||''}" placeholder="0">
+      <input type="radio" name="aud" value="${i}" ${cfg.audio===i?'checked':''}>
+      <button class="btn" title="削除">×</button>`;
+    const [t,n,rad,del]=[r.children[1],r.children[2],r.children[3],r.children[4]];
+    t.oninput=()=>{v.url=t.value;save();};
+    n.oninput=()=>{v.start=n.value===''?0:+n.value;save();};
+    rad.onchange=()=>{cfg.audio=i;save();};
+    del.onclick=()=>{
+      cfg.videos.splice(i,1);
+      cfg.cells.forEach(c=>{if(c.v===i)c.v=-1;else if(c.v>i)c.v--;});
+      if(cfg.audio===i)cfg.audio=-1;else if(cfg.audio>i)cfg.audio--;
+      if(brush>=cfg.videos.length)brush=cfg.videos.length-1;
+      save();renderVlist();renderBrushes();renderEditor();
+    };
+    box.appendChild(r);
+  });
+  $('audNone').checked=cfg.audio===-1;
+}
+$('audNone').onchange=()=>{cfg.audio=-1;save();};
+$('bAddV').onclick=()=>{if(cfg.videos.length>=12)return;cfg.videos.push({url:'',start:0});save();renderVlist();renderBrushes();};
+function renderBrushes(){
+  const box=$('brushes');box.innerHTML='';
+  const mk=(i)=>{
+    const b=document.createElement('button');
+    b.className='brush'+(i<0?' none':'')+(brush===i?' sel':'');
+    if(i>=0){b.style.background=COLORS[i];b.textContent=i+1;}else b.textContent='なし（黒）';
+    b.onclick=()=>{brush=i;renderBrushes();};
+    box.appendChild(b);
+  };
+  cfg.videos.forEach((v,i)=>mk(i));mk(-1);
+}
+function resizeCells(R,C){
+  const old=cfg.cells,oC=cfg.cols,oR=cfg.rows,n=[];
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++)n.push((r<oR&&c<oC)?old[r*oC+c]:{v:-1,open:false});
+  cfg.rows=R;cfg.cols=C;cfg.cells=n;save();renderEditor();
+}
+$('nRows').onchange=()=>resizeCells(Math.max(1,Math.min(12,+$('nRows').value||1)),cfg.cols);
+$('nCols').onchange=()=>resizeCells(cfg.rows,Math.max(1,Math.min(16,+$('nCols').value||1)));
+$('cLoop').onchange=e=>{cfg.loop=e.target.checked;save();};
+$('cLines').onchange=e=>{cfg.lines=e.target.checked;save();};
+$('cNums').onchange=e=>{cfg.nums=e.target.checked;save();};
+
+function setMode(m){
+  mode=m;$('mPaint').classList.toggle('sel',m==='paint');$('mOpen').classList.toggle('sel',m==='open');
+  $('paintTools').style.display=m==='paint'?'':'none';$('openTools').style.display=m==='open'?'':'none';
+}
+$('mPaint').onclick=()=>setMode('paint');
+$('mOpen').onclick=()=>setMode('open');
+$('bFillAll').onclick=()=>{cfg.cells.forEach(c=>c.v=brush);save();renderEditor();};
+$('bAllOpen').onclick=()=>{cfg.cells.forEach(c=>c.open=true);save();renderEditor();};
+$('bAllClosed').onclick=()=>{cfg.cells.forEach(c=>c.open=false);save();renderEditor();};
+
+function renderEditor(){
+  const ed=$('editor');ed.innerHTML='';
+  ed.style.gridTemplateColumns=`repeat(${cfg.cols},1fr)`;ed.style.gridTemplateRows=`repeat(${cfg.rows},1fr)`;
+  cfg.cells.forEach((c,i)=>{
+    const d=document.createElement('div');d.className='ecell';
+    d.onmousedown=e=>{e.preventDefault();drag=true;dragVal=mode==='open'?!c.open:null;applyCell(i);};
+    d.onmouseenter=()=>{if(drag)applyCell(i);};
+    ed.appendChild(d);paintECell(i);
+  });
+}
+function paintECell(i){
+  const c=cfg.cells[i],d=$('editor').children[i];
+  d.className='ecell'+(c.v<0?' unset':'')+(c.open?'':' closed');
+  d.style.backgroundColor=c.v>=0?COLORS[c.v]:'#222';
+  d.innerHTML=`${i+1}<span class="st">${c.open?'開':'閉'}</span>`;
+}
+function applyCell(i){
+  const c=cfg.cells[i];
+  if(mode==='paint')c.v=brush;else c.open=dragVal;
+  save();paintECell(i);
+}
+addEventListener('mouseup',()=>{drag=false;});
+
+function applySettings(){
+  $('settings').classList.remove('on');
+  const now=JSON.stringify(cfg.videos.map((v,i)=>vInfo(i)));
+  buildGrid();resetOpen();
+  if(now!==snapVideos||players.length!==cfg.videos.length||needPlayerRebuild())buildPlayers();
+  else layout();
+}
+function needPlayerRebuild(){
+  return cfg.videos.some((v,i)=>!!players[i]!==(!!vInfo(i)&&cfg.cells.some(c=>c.v===i)));
+}
+$('bApply').onclick=applySettings;
+
+$('bExport').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(cfg,null,1)],{type:'application/json'}));
+  a.download='マス目動画ミックス設定.json';a.click();
+};
+$('bImport').onclick=()=>$('fImport').click();
+$('fImport').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const c=JSON.parse(await f.text());if(!c.cells||!c.videos)throw 0;cfg=Object.assign(defCfg(),c);save();openSettings();}
+  catch(err){alert('設定ファイルを読み込めませんでした');}
+  e.target.value='';
+};
+
+/* ===== 起動 ===== */
+if(location.protocol==='file:')setTimeout(()=>toast('ファイルを直接開くとYouTubeが映らないことがあります。公開URLから開いてください'),800);
+layout();buildGrid();resetOpen();buildPlayers();
+if(!cfg.cells.some(c=>c.v>=0))openSettings();
+</script>
+</body>
+</html>
