@@ -102,8 +102,8 @@ body.host{overflow:hidden;user-select:none;height:100vh;font-family:'M PLUS Roun
 .lay-img .onum,.lay-grid .onum{position:absolute;top:12px;left:12px;margin:0;width:84px;height:84px;font-size:50px;box-shadow:2px 2px 5px rgba(0,0,0,.5)}
 .lay-grid .oval{position:absolute;inset:100px 28px 80px;height:auto;padding:0;justify-content:center;text-align:center}
 .oimg{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;background:#000;transform-origin:center center;z-index:1}
-.zoom .oimg{animation-name:zoomOut;animation-timing-function:linear;animation-fill-mode:forwards}
-@keyframes zoomOut{from{transform:scale(5)}to{transform:scale(1)}}
+.zoom .oimg{transform-origin:0 0;animation-name:zoomOut;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes zoomOut{from{transform:var(--zf,scale(5))}to{transform:none}}
 .onote{font-size:.62em;font-weight:800;margin-left:.1em;display:inline-block;animation:noteIn .4s ease-out both}
 @keyframes noteIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .ocap{position:absolute;left:10px;right:150px;bottom:10px;height:72px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#111;font-weight:900;z-index:4;padding:0 14px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
@@ -295,6 +295,16 @@ input.num{width:80px}
 #crop button{font:inherit;font-size:16px;font-weight:900;border-radius:999px;padding:8px 20px;border:3px solid #fff;cursor:pointer;background:#002266;color:#fff}
 #crop .cr-ok{background:linear-gradient(#ffe066,#ffb800);color:#3a2400;font-size:20px;padding:10px 34px}
 #crop .cr-btns{display:flex;gap:12px;justify-content:center;margin-top:16px}
+#crop select{font:inherit;font-size:16px;font-weight:800;padding:4px 8px;border-radius:8px}
+.zp-row{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.zp-lbl{font-size:14px;font-weight:800;margin-bottom:6px;color:#bfe3ff}
+.zp-pick,.zp-play{position:relative;width:min(420px,40vw);aspect-ratio:3/2;border:4px solid #fff;border-radius:12px;overflow:hidden;background:#000}
+.zp-pick{cursor:crosshair;touch-action:none}
+.zp-pick img,.zp-play img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.zp-play img{transform-origin:0 0}
+.zp-box{position:absolute;outline:3px solid #ffdd00;box-shadow:0 0 0 2000px rgba(0,0,0,.5);pointer-events:none}
+.zp-dot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#ff3b3b;border:3px solid #fff;pointer-events:none}
+.zoom-set{margin-top:8px;padding:10px;background:#f5f8fc;border-radius:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .iss{border-radius:8px;padding:9px 12px;font-size:13px;line-height:1.7}
 .iss.ng{color:#92400e;background:#fff7e6;border:1px solid #f5c26b}
 .iss.ok{color:#166534;background:#ecfaef;border:1px solid #9be3ad}
@@ -667,7 +677,7 @@ function Host(){
   /* 鐘（音源タブで入れた音だけ。内蔵の音はなし） */
   function playBell(){return playAudio('bell')}
 
-  const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','',''],notes:['','','',''],origs:['','','','']});
+  const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','',''],notes:['','','',''],origs:['','','',''],zpts:[null,null,null,null],zscale:5});
   const newSort=()=>({on:true,q:'',time:'',qType:'text',options:['','','',''],captions:['','','',''],origs:['','','',''],order:''});
   const newPeriod=n=>({id:'p'+uid(6),title:`第${n}ピリオド`,questions:[],sort:newSort()});
   function samplePeriods(){
@@ -682,7 +692,7 @@ function Host(){
     return arr.map((p,i)=>{
       const q=Array.isArray(p.questions)?p.questions:[];const s=p.sort||{};
       return {id:p.id||'p'+uid(6),title:String(p.title||`第${i+1}ピリオド`),
-        questions:q.map(x=>({id:x.id||'q'+uid(6),qType:x.qType==='image'?'image':'text',layout:x.layout==='grid'?'grid':'list',zoom:!!x.zoom,q:String(x.q||''),correct:['1','2','3','4'].includes(String(x.correct))?String(x.correct):'1',time:x.time||'',options:opts(x.options),captions:opts(x.captions),notes:opts(x.notes),origs:opts(x.origs)})),
+        questions:q.map(x=>({id:x.id||'q'+uid(6),qType:x.qType==='image'?'image':'text',layout:x.layout==='grid'?'grid':'list',zoom:!!x.zoom,q:String(x.q||''),correct:['1','2','3','4'].includes(String(x.correct))?String(x.correct):'1',time:x.time||'',options:opts(x.options),captions:opts(x.captions),notes:opts(x.notes),origs:opts(x.origs),zpts:[0,1,2,3].map(k=>{const z=(x.zpts||[])[k];return z&&isFinite(z.x)&&isFinite(z.y)?{x:Math.max(0,Math.min(100,+z.x)),y:Math.max(0,Math.min(100,+z.y))}:null}),zscale:Math.max(1.5,Math.min(12,+x.zscale||5))})),
         sort:{on:s.on!==undefined?!!s.on:!!normOrder(s.order),q:String(s.q||''),time:s.time||'',qType:s.qType==='image'?'image':'text',options:opts(s.options),captions:opts(s.captions),origs:opts(s.origs),order:String(s.order||'')}};
     });
   }
@@ -931,6 +941,13 @@ function Host(){
 
   /* ---------- 会場画面の部品（本番とプレビューで共通・第一弾の見た目） ---------- */
   // o: {sort, blank, label, side, phase:'blank'|'answer'|'closed'|'votes'|'correct', votes, correct, timer, zoom:{dur,delay}}
+  /* ズームアウトの開始位置：選んだ点を中心に s 倍（はみ出さないように寄せる）。値は画像の幅・高さに対する% */
+  function zoomFrom(pt,s){
+    s=+s||5;const p=pt||{x:50,y:50};
+    const cl=v=>Math.max(100-100*s,Math.min(0,v));
+    const tx=cl(50-s*p.x),ty=cl(50-s*p.y);
+    return {tf:`translate(${tx.toFixed(2)}%,${ty.toFixed(2)}%) scale(${s})`,box:{l:-tx/s,t:-ty/s,w:100/s,h:100/s}};
+  }
   function stageHTML(Q,o){
     const lay=Q.qType==='image'?'img':(Q.layout==='grid'&&!o.sort?'grid':'list');
     const showV=o.phase==='votes'||o.phase==='correct',showC=o.phase==='correct';
@@ -943,7 +960,7 @@ function Host(){
     for(let k=0;k<4;k++){
       const v=opt(k);let inner;
       if(lay==='img'){
-        inner=v?`<img class="oimg" src="${esc(v)}" alt="" ${o.zoom?`style="animation-duration:${o.zoom.dur}s;animation-delay:${o.zoom.delay}s"`:''}>`:'';
+        inner=v?`<img class="oimg" src="${esc(v)}" alt="" ${o.zoom?`style="--zf:${zoomFrom((Q.zpts||[])[k],Q.zscale).tf};animation-duration:${o.zoom.dur}s;animation-delay:${o.zoom.delay}s"`:''}>`:'';
         const cap=o.blank?'':((Q.captions||[])[k]||'');
         if(cap||note(k))inner+=`<div class="ocap fit" data-fit="44,18"><span>${cap?esc(cap)+nt(k):esc(note(k))}</span></div>`;
       }else inner=`<div class="oval fit" data-fit="${lay==='grid'?'96,30':'76,28'}"><span>${esc(v)}${nt(k)}</span></div>`;
@@ -1172,7 +1189,7 @@ function Host(){
     const noteIn=isSort?'':`<input class="note-in" data-f="note" data-k="${k}" value="${esc((Q.notes||[])[k]||'')}" placeholder="補足：正解発表のときだけ出す文字（任意）">`;
     let input;
     if(Q.qType==='image'){
-      input=`<div class="ocol"><div class="img-row"><div class="drop ${v?'has':''} ${pasteK===k&&pasteT===Q?'pt':''}" data-act="pickImg" data-k="${k}" title="クリックで選ぶ・ドロップ・⌘Vで貼り付け">${v?`<img src="${esc(v)}" alt="">`:'クリック・ドロップ<br>または ⌘V で貼り付け'}</div>${v?`<button class="mini" data-act="cropImg" data-k="${k}">✂ トリミング</button><button class="mini" data-act="clrImg" data-k="${k}">画像を消す</button>`:''}</div>
+      input=`<div class="ocol"><div class="img-row"><div class="drop ${v?'has':''} ${pasteK===k&&pasteT===Q?'pt':''}" data-act="pickImg" data-k="${k}" title="クリックで選ぶ・ドロップ・⌘Vで貼り付け">${v?`<img src="${esc(v)}" alt="">`:'クリック・ドロップ<br>または ⌘V で貼り付け'}</div>${v?`${Q.zoom&&!isSort?`<button class="mini" data-act="zoomPt" data-k="${k}">📍 ズーム位置${(Q.zpts||[])[k]?'':'（中央）'}</button>`:''}<button class="mini" data-act="cropImg" data-k="${k}">✂ トリミング</button><button class="mini" data-act="clrImg" data-k="${k}">画像を消す</button>`:''}</div>
         <input data-f="cap" data-k="${k}" value="${esc(Q.captions[k])}" placeholder="画像の下に出す文字（任意）">${noteIn}</div>`;
     }else input=isSort?`<input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">`:`<div class="ocol"><input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">${noteIn}</div>`;
     return `<div class="orow ${ok?'is-ok':''}">${ballHTML(k+1)}${input}${isSort?'':`<button class="okbtn" data-act="setCorrect" data-k="${k}">${ok?'✓ 正解':'正解にする'}</button>`}</div>`;
@@ -1222,10 +1239,54 @@ function Host(){
       <div class="sec"><div class="sec-h"><span class="step">3</span>選択肢と正解 <span class="hint2">正解の選択肢の「正解にする」を押してください</span></div>${[0,1,2,3].map(k=>optRow(Q,k,false)).join('')}</div>
       <div class="sec"><div class="sec-h"><span class="step">4</span>その他</div>
         制限時間 <input type="number" class="num" min="3" max="300" data-f="time" value="${esc(Q.time)}" placeholder="${S.defTime}"> 秒 <span class="hint2">空欄なら標準の ${S.defTime} 秒</span>
-        ${Q.qType==='image'?`<div style="margin-top:10px"><label><input type="checkbox" data-f="zoom" ${Q.zoom?'checked':''}> ズームアウト演出（画像が大きく拡大された状態から、制限時間をかけて元の大きさに戻る）</label></div>`:''}</div>
+        ${Q.qType==='image'?`<div style="margin-top:10px"><label><input type="checkbox" data-f="zoom" ${Q.zoom?'checked':''}> ズームアウト演出（画像が大きく拡大された状態から、制限時間をかけて元の大きさに戻る）</label></div>
+        ${Q.zoom?`<div class="zoom-set">はじめの拡大 <select data-f="zscale">${[2,3,4,5,6,8,10].map(n=>`<option value="${n}" ${+Q.zscale===n||(!Q.zscale&&n===5)?'selected':''}>${n}倍</option>`).join('')}</select>
+          <button class="btn blue" data-act="zoomPlay" data-v="real">▶ 本番の速さで確認</button><button class="btn ghost" data-act="zoomPlay" data-v="fast">▶ 3秒で確認</button>
+          <div class="hint2" style="margin-top:6px">どこからズームアウトするかは、各画像の「📍 ズーム位置」で決められます。確認は右のプレビューで再生されます。</div></div>`:''}`:''}</div>
       ${issuesHTML(qIssues(Q))}`;
   }
   /* プレビュー */
+  function playZoomPreview(dur){
+    const P=periods[sel.p],Q=target();if(!P||!Q||Q.qType!=='image')return;
+    pvMode='answer';renderPreview();
+    const pv=$('#pv');
+    pv.innerHTML=stageHTML(Q,{phase:'answer',votes:[0,0,0,0],correct:Q.correct,label:`${P.title}　第${(sel.q??0)+1}問`,side:P.title,timer:Math.round(dur),zoom:{dur,delay:0}});
+    scalePv();fitIn(pv);
+    const t0=Date.now(),tn=pv.querySelector('.tnum');clearInterval(playZoomPreview._t);
+    playZoomPreview._t=setInterval(()=>{const r=Math.max(0,Math.ceil(dur-(Date.now()-t0)/1000));if(tn&&tn.isConnected)tn.textContent=r;else clearInterval(playZoomPreview._t);if(r<=0)clearInterval(playZoomPreview._t)},100);
+    $('#pv-note').textContent=`ズームアウトを再生中（${Math.round(dur)}秒）。もう一度見るときは確認ボタンを押してください。`;
+  }
+  /* ズーム位置を選ぶ画面 */
+  function pickZoom(Q,k){
+    return new Promise(res=>{
+      let pt={...((Q.zpts||[])[k]||{x:50,y:50})},s=+Q.zscale||5;
+      const d=document.createElement('div');d.id='crop';
+      d.innerHTML=`<div class="cr-box zp"><h3>ズームアウトの開始位置</h3><div class="cr-sub">画像をクリック（ドラッグ）して、はじめに大きく映す場所を決めてください。黄色い枠が最初に見える範囲です。</div>
+        <div class="zp-row"><div><div class="zp-lbl">位置を選ぶ</div><div class="zp-pick"><img src="${esc(Q.options[k])}" alt=""><div class="zp-box"></div><div class="zp-dot"></div></div></div>
+        <div><div class="zp-lbl">再生して確認</div><div class="zp-play"><img src="${esc(Q.options[k])}" alt=""></div></div></div>
+        <div class="cr-ctl">はじめの拡大 <select class="zp-s">${[2,3,4,5,6,8,10].map(n=>`<option value="${n}" ${s===n?'selected':''}>${n}倍</option>`).join('')}</select>
+          <button data-c="real">▶ 本番の速さ（${limitFor(Q,false)}秒）</button><button data-c="fast">▶ 3秒で</button><button data-c="center">中央に戻す</button></div>
+        <div class="cr-btns"><button data-c="cancel">キャンセル</button><button class="cr-ok" data-c="ok">決定</button></div></div>`;
+      document.body.appendChild(d);
+      const pk=d.querySelector('.zp-pick'),box=d.querySelector('.zp-box'),dot=d.querySelector('.zp-dot'),pimg=d.querySelector('.zp-play img'),sel2=d.querySelector('.zp-s');
+      const draw=()=>{const z=zoomFrom(pt,s);Object.assign(box.style,{left:z.box.l+'%',top:z.box.t+'%',width:z.box.w+'%',height:z.box.h+'%'});Object.assign(dot.style,{left:pt.x+'%',top:pt.y+'%'});
+        pimg.style.animation='none';pimg.style.transform=z.tf};
+      const play=dur=>{const z=zoomFrom(pt,s);pimg.style.animation='none';pimg.style.transform='';void pimg.offsetWidth;pimg.style.setProperty('--zf',z.tf);pimg.style.animation=`zoomOut ${dur}s linear forwards`};
+      const setAt=e=>{const r=pk.getBoundingClientRect();pt={x:Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)),y:Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100))};draw()};
+      let down=false;
+      pk.onpointerdown=e=>{down=true;pk.setPointerCapture(e.pointerId);setAt(e)};
+      pk.onpointermove=e=>{if(down)setAt(e)};
+      pk.onpointerup=pk.onpointercancel=()=>{down=false};
+      sel2.onchange=()=>{s=+sel2.value;draw()};
+      const done=v=>{removeEventListener('keydown',key,true);d.remove();res(v)};
+      const key=e=>{e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();done(null)}else if(e.key==='Enter'){e.preventDefault();done({pt,s})}};
+      addEventListener('keydown',key,true);
+      d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=b.dataset.c;
+        if(c==='ok')done({pt:{x:+pt.x.toFixed(1),y:+pt.y.toFixed(1)},s});else if(c==='cancel')done(null);
+        else if(c==='real')play(limitFor(Q,false));else if(c==='fast')play(3);else if(c==='center'){pt={x:50,y:50};draw()}});
+      draw();
+    });
+  }
   function renderPreview(){
     const pv=$('#pv'),tabs=$('#pv-tabs'),note=$('#pv-note');
     const P=periods[sel.p];
@@ -1237,7 +1298,7 @@ function Host(){
     if(!Q){pv.innerHTML=`<div class="stage">${DECO}<div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:80px;font-weight:900;color:#fff;text-shadow:3px 3px 0 #000">${sel.q==='sort'?'山分けクイズなし':'問題がありません'}</div></div>`;tabs.innerHTML='';note.textContent='';scalePv();return}
     const modes=isSort?[['answer','出題中'],['reveal','答え合わせ']]:[['answer','出題中'],['votes','票数'],['correct','正解発表']];
     if(!modes.some(m=>m[0]===pvMode))pvMode='answer';
-    tabs.innerHTML=modes.map(([k,l])=>`<button class="btn ${pvMode===k?'blue':'ghost'}" data-act="pv" data-v="${k}">${l}</button>`).join('');
+    tabs.innerHTML=modes.map(([k,l])=>`<button class="btn ${pvMode===k?'blue':'ghost'}" data-act="pv" data-v="${k}">${l}</button>`).join('')+(!isSort&&Q.qType==='image'&&Q.zoom?'<button class="btn ghost" data-act="zoomPlay" data-v="fast">▶ ズーム確認</button>':'');
     const label=isSort?`${P.title}　山分けクイズ`:`${P.title}　第${(sel.q??0)+1}問`;
     if(isSort&&pvMode==='reveal'){
       const ord=normOrder(Q.order)||'1234';const ca=ord[1]+ord[0]+ord[2]+ord[3];
@@ -1499,6 +1560,8 @@ function Host(){
         savePeriods(true);renderProb();break}
       case 'setCorrect':T.correct=String(+el.dataset.k+1);savePeriods(true);renderProb();break;
       case 'pickImg':pickK=+el.dataset.k;$('#img-pick').value='';$('#img-pick').click();break;
+      case 'zoomPt':{const k=+el.dataset.k;if(!T.options[k])return;const r=await pickZoom(T,k);if(r){if(!T.zpts)T.zpts=[null,null,null,null];T.zpts[k]=r.pt;T.zscale=r.s;savePeriods(true);renderProb()}break}
+      case 'zoomPlay':playZoomPreview(el.dataset.v==='fast'?3:limitFor(T,false));break;
       case 'cropImg':{const k=+el.dataset.k;const src=(T.origs||[])[k]||T.options[k];if(!src)return;const out=await cropImage(src);if(out){T.options[k]=out;if(!T.origs)T.origs=['','','',''];T.origs[k]=src;savePeriods(true);renderProb()}break}
       case 'clrImg':if(T.origs)T.origs[+el.dataset.k]='';T.options[+el.dataset.k]='';savePeriods(true);renderProb();break;
       case 'sortOn':P.sort.on=el.dataset.v==='1';savePeriods(true);renderProb();break;
@@ -1559,7 +1622,8 @@ function Host(){
   });
   ed.addEventListener('change',e=>{
     const el=e.target;
-    if(el.dataset.f==='zoom'){target().zoom=el.checked;savePeriods(true);renderPreview()}
+    if(el.dataset.f==='zoom'){target().zoom=el.checked;savePeriods(true);renderProb()}
+    if(el.dataset.f==='zscale'){target().zscale=+el.value||5;savePeriods(true);renderPreview()}
   });
   // ⌘V（Ctrl+V）で画像を貼り付け：最後に触った枠、なければ空いている最初の枠へ
   ed.addEventListener('pointerover',e=>{const d=e.target.closest('.drop');if(d&&(pasteK!==+d.dataset.k||pasteT!==target())){pasteK=+d.dataset.k;pasteT=target();ed.querySelectorAll('.drop.pt').forEach(x=>x.classList.remove('pt'));d.classList.add('pt')}});
