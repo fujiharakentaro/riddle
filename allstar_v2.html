@@ -1066,7 +1066,7 @@ function Host(){
   function renderPSel(){
     const nextI=periods.findIndex(p=>!G.played[p.id]);
     const cards=periods.length?periods.map((p,i)=>{const done=!!G.played[p.id];
-      return `<div class="ps-card ${done?'done':''} ${i===nextI?'next':''}" data-act="startP" data-i="${i}" style="animation-delay:${i*.07}s">${i<9?`<span class="key">${i+1}</span>`:''}<div class="en">PERIOD</div><div class="num">${i+1}</div><div class="nm">${esc(p.title)}</div><div class="tags"><span class="tag">${p.questions.length}問</span>${sortValid(p)?'<span class="tag y">山分けあり</span>':''}</div>${done?'<span class="stamp">終了</span>':''}</div>`}).join('')
+      return `<div class="ps-card ${done?'done':''} ${i===nextI?'next':''}" data-act="startP" data-i="${i}" style="animation-delay:${i*.07}s">${i<9?`<span class="key">${i+1}</span>`:''}<div class="en">PERIOD</div><div class="num">${i+1}</div><div class="nm">${esc(p.title)}</div>${done?'<span class="stamp">終了</span>':''}</div>`}).join('')
       :'<div class="ps-empty">問題がありません。タイトル →「SETTINGS」から作ってください。</div>';
     const np=Object.keys(G.players).length,nd=periods.filter(p=>G.played[p.id]).length;
     $('#ov-psel').innerHTML=`<div class="tvbg"></div><div class="ps-head"><span class="en">PERIOD SELECT</span><span class="ja">ピリオド選択</span></div><div class="ps-sub">参加者<b>${np}</b>人　／　終了<b>${nd}</b>/${periods.length}ピリオド　／　数字キーでも選べます</div><div class="ps-grid ${periods.length>8?'many':''}">${cards}</div><div class="ps-btns"><button class="btn" data-act="toTitle">タイトルへ戻る</button><button class="btn" data-act="showOverall">総合成績 (O)</button><button class="btn" data-act="toggleQr">参加QR (Q)</button></div>`;
