@@ -1241,7 +1241,7 @@ function Host(){
         制限時間 <input type="number" class="num" min="3" max="300" data-f="time" value="${esc(Q.time)}" placeholder="${S.defTime}"> 秒 <span class="hint2">空欄なら標準の ${S.defTime} 秒</span>
         ${Q.qType==='image'?`<div style="margin-top:10px"><label><input type="checkbox" data-f="zoom" ${Q.zoom?'checked':''}> ズームアウト演出（画像が大きく拡大された状態から、制限時間をかけて元の大きさに戻る）</label></div>
         ${Q.zoom?`<div class="zoom-set">はじめの拡大 <select data-f="zscale">${[2,3,4,5,6,8,10].map(n=>`<option value="${n}" ${+Q.zscale===n||(!Q.zscale&&n===5)?'selected':''}>${n}倍</option>`).join('')}</select>
-          <button class="btn blue" data-act="zoomPlay" data-v="real">▶ 本番の速さで確認</button><button class="btn ghost" data-act="zoomPlay" data-v="fast">▶ 3秒で確認</button>
+          <button class="btn blue" data-act="zoomPlay" data-v="real">▶ 本番の速さで確認</button><button class="btn ghost" data-act="zoomPlay" data-v="10">▶ 10秒で確認</button><button class="btn ghost" data-act="zoomPlay" data-v="fast">▶ 3秒で確認</button>
           <div class="hint2" style="margin-top:6px">どこからズームアウトするかは、各画像の「📍 ズーム位置」で決められます。確認は右のプレビューで再生されます。</div></div>`:''}`:''}</div>
       ${issuesHTML(qIssues(Q))}`;
   }
@@ -1298,7 +1298,7 @@ function Host(){
     if(!Q){pv.innerHTML=`<div class="stage">${DECO}<div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:80px;font-weight:900;color:#fff;text-shadow:3px 3px 0 #000">${sel.q==='sort'?'山分けクイズなし':'問題がありません'}</div></div>`;tabs.innerHTML='';note.textContent='';scalePv();return}
     const modes=isSort?[['answer','出題中'],['reveal','答え合わせ']]:[['answer','出題中'],['votes','票数'],['correct','正解発表']];
     if(!modes.some(m=>m[0]===pvMode))pvMode='answer';
-    tabs.innerHTML=modes.map(([k,l])=>`<button class="btn ${pvMode===k?'blue':'ghost'}" data-act="pv" data-v="${k}">${l}</button>`).join('')+(!isSort&&Q.qType==='image'&&Q.zoom?'<button class="btn ghost" data-act="zoomPlay" data-v="fast">▶ ズーム確認</button>':'');
+    tabs.innerHTML=modes.map(([k,l])=>`<button class="btn ${pvMode===k?'blue':'ghost'}" data-act="pv" data-v="${k}">${l}</button>`).join('')+(!isSort&&Q.qType==='image'&&Q.zoom?'<button class="btn ghost" data-act="zoomPlay" data-v="10">▶ ズーム確認（10秒）</button><button class="btn ghost" data-act="zoomPlay" data-v="fast">▶ 3秒</button>':'');
     const label=isSort?`${P.title}　山分けクイズ`:`${P.title}　第${(sel.q??0)+1}問`;
     if(isSort&&pvMode==='reveal'){
       const ord=normOrder(Q.order)||'1234';const ca=ord[1]+ord[0]+ord[2]+ord[3];
@@ -1561,7 +1561,7 @@ function Host(){
       case 'setCorrect':T.correct=String(+el.dataset.k+1);savePeriods(true);renderProb();break;
       case 'pickImg':pickK=+el.dataset.k;$('#img-pick').value='';$('#img-pick').click();break;
       case 'zoomPt':{const k=+el.dataset.k;if(!T.options[k])return;const r=await pickZoom(T,k);if(r){if(!T.zpts)T.zpts=[null,null,null,null];T.zpts[k]=r.pt;T.zscale=r.s;savePeriods(true);renderProb()}break}
-      case 'zoomPlay':playZoomPreview(el.dataset.v==='fast'?3:limitFor(T,false));break;
+      case 'zoomPlay':{const v=el.dataset.v;playZoomPreview(v==='fast'?3:v==='real'?limitFor(T,false):(+v||10));break}
       case 'cropImg':{const k=+el.dataset.k;const src=(T.origs||[])[k]||T.options[k];if(!src)return;const out=await cropImage(src);if(out){T.options[k]=out;if(!T.origs)T.origs=['','','',''];T.origs[k]=src;savePeriods(true);renderProb()}break}
       case 'clrImg':if(T.origs)T.origs[+el.dataset.k]='';T.options[+el.dataset.k]='';savePeriods(true);renderProb();break;
       case 'sortOn':P.sort.on=el.dataset.v==='1';savePeriods(true);renderProb();break;
