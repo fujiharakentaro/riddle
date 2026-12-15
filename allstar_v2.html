@@ -130,11 +130,31 @@ body.host{overflow:hidden;user-select:none;height:100vh;font-family:'M PLUS Roun
 .rk-score{background:#000033;border:2px solid #4488ff;border-radius:5px;padding:0 15px;min-width:100px;text-align:right;font-family:'Anton';font-size:38px;color:#ffdd00;flex-shrink:0}
 .rk-empty{text-align:center;font-size:40px;color:#fff}
 .rk-foot{margin-top:20px;color:#aaa;font-size:20px}
-/* ピリオド終了・チャンピオン */
-.pe-h{font-size:80px;color:#fb0;text-shadow:0 0 20px #fb0;margin:0 0 10px;font-weight:900}
-.pe-sub{font-size:40px;margin:30px}
-.champ-box{background:linear-gradient(to right,#b8860b,#ffd700);padding:30px 50px;border-radius:20px;border:5px solid #fff;box-shadow:0 0 50px #ffd700;display:inline-block;font-size:60px;font-weight:900;color:#000;max-width:1600px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pe-foot{margin-top:50px;color:#aaa;font-size:24px}
+/* ピリオド終了・チャンピオン（ランキングと同じ青いボード） */
+.ch-board{width:1560px;height:860px}
+.ch-main{flex:1;position:relative;overflow:hidden;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.ch-pt{position:absolute;top:18px;left:24px;font-size:34px;font-weight:900;color:#fff;background:#000033;border:2px solid #4488ff;border-radius:10px;padding:2px 24px;z-index:2}
+.pe-h{font-family:'Anton','M PLUS Rounded 1c',sans-serif;font-size:150px;line-height:1.1;color:#ffdd00;text-shadow:0 0 30px #fb0,6px 6px 0 #002266;margin:0;font-weight:900;animation:chPop .6s cubic-bezier(.2,1.6,.4,1) both;z-index:1}
+.pe-sub{font-size:58px;font-weight:900;color:#fff;text-shadow:4px 4px 0 #002266;margin:30px 0 0;z-index:1}
+.pe-sub i{font-style:normal;display:inline-block;animation:chDot 1.2s infinite both}
+.pe-sub i:nth-child(2){animation-delay:.2s}.pe-sub i:nth-child(3){animation-delay:.4s}
+@keyframes chDot{0%,100%{opacity:.15}50%{opacity:1}}
+.ch-rays{position:absolute;left:50%;top:50%;width:2400px;height:2400px;margin:-1200px 0 0 -1200px;background:repeating-conic-gradient(rgba(255,221,0,.28) 0 9deg,transparent 9deg 22.5deg);animation:chSpin 24s linear infinite;-webkit-mask:radial-gradient(circle,#000 0,#000 25%,transparent 60%);mask:radial-gradient(circle,#000 0,#000 25%,transparent 60%)}
+@keyframes chSpin{to{transform:rotate(360deg)}}
+.ch-lbl{font-family:'Anton',sans-serif;font-size:110px;letter-spacing:12px;line-height:1;background:linear-gradient(#fff6a0,#ffd700 45%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(5px 5px 0 #002266);z-index:1;animation:chDown .5s ease-out both}
+.ch-crown{font-size:110px;line-height:1;z-index:1;animation:chDown .5s ease-out both}
+.champ-box{z-index:1;margin-top:24px;width:1180px;height:210px;display:flex;align-items:center;justify-content:center;background:linear-gradient(to bottom,#fff3a0,#ffd700 40%,#b8860b);border:6px solid #fff;border-radius:105px;box-shadow:0 0 60px #ffd700,inset 0 -8px 0 rgba(0,0,0,.18);color:#1a1000;font-weight:900;padding:0 70px;animation:chPop .7s .25s cubic-bezier(.2,1.6,.4,1) both}
+.champ-box span{white-space:nowrap}
+.champ-box.none{background:linear-gradient(to bottom,#ccc,#888);box-shadow:none;color:#222}
+.ch-stats{display:flex;gap:24px;margin-top:34px;z-index:1;animation:chUp .5s .8s ease-out both}
+.ch-stat{background:#000033;border:2px solid #4488ff;border-radius:10px;padding:6px 28px;font-size:34px;font-weight:800;color:#fff;display:flex;align-items:baseline;gap:14px}
+.ch-stat b{font-family:'Anton',sans-serif;font-size:52px;color:#ffdd00;font-weight:400}
+.ch-star{position:absolute;color:#fff6a0;font-size:50px;animation:chTw 1.6s infinite both;z-index:1}
+@keyframes chTw{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1.1) rotate(90deg)}}
+@keyframes chPop{0%{opacity:0;transform:scale(.2)}100%{opacity:1;transform:scale(1)}}
+@keyframes chDown{from{opacity:0;transform:translateY(-60px)}to{opacity:1;transform:none}}
+@keyframes chUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+.pe-foot{margin-top:24px;color:#aaa;font-size:24px}
 /* 山分け 正解発表 */
 .ov.sr{background:rgba(0,0,0,.9)}
 .sr-h{position:absolute;top:1020px;left:0;right:0;margin:0;font-size:24px;color:#fff}
@@ -854,6 +874,27 @@ function Host(){
     }).join('');
     return `<div class="rk-board"><div class="rk-side"><span>${side}</span></div><div class="rk-list">${list}</div></div><div class="rk-foot">${hint||'Spaceキーで次へ'}</div>`;
   }
+  function champHTML(P,show){
+    let m=`<div class="ch-pt">${esc(P.title)}</div>`;
+    if(!show){
+      m+=`<h1 class="pe-h">ピリオド終了!</h1><div class="pe-sub">今ピリオドのチャンピオンは<i>.</i><i>.</i><i>.</i></div>`;
+    }else{
+      const c=G.champ&&G.players[G.champ];
+      if(c){
+        const x=G.ps[G.champ]||{s:0,c:0,t:0},inf=G.champInfo||{};
+        const st=[];
+        if(inf.how==='last')st.push(['ラスト問題',inf.t.toFixed(2)+'<small style="font-size:34px">秒</small>']);
+        st.push(['得点',x.s+'P'],['正解',x.c+'問']);
+        const stars=[[8,18],[88,14],[14,72],[84,70],[30,10],[70,86]].map(([l,t],k)=>`<span class="ch-star" style="left:${l}%;top:${t}%;animation-delay:${k*.27}s">★</span>`).join('');
+        m+=`<div class="ch-rays"></div>${stars}<div class="ch-crown">👑</div><div class="ch-lbl">CHAMPION</div>
+          <div class="champ-box" data-fit="120,48"><span>${esc(c.name)}</span></div>
+          <div class="ch-stats">${st.map(([k,v])=>`<div class="ch-stat">${k}<b>${v}</b></div>`).join('')}</div>`;
+      }else{
+        m+=`<div class="pe-sub" style="margin:0 0 30px">今ピリオドのチャンピオンは…</div><div class="champ-box none" data-fit="100,48"><span>該当なし</span></div>`;
+      }
+    }
+    return `<div class="rk-board ch-board"><div class="rk-side"><span>${show?'チャンピオン':'ピリオド終了'}</span></div><div class="ch-main">${m}</div></div>`;
+  }
   function sortHTML(P,o){ // o:{ca, reveal, hasChamp, yama}
     const sq=P.sort,ord=normOrder(sq.order)||'1234';
     const champ=o.ca?String(o.ca).split(''):['?','?','?','?'];
@@ -961,10 +1002,8 @@ function Host(){
     }
     if(ph==='p_end'||ph==='p_champ'){
       const el=$('#ov-pend');el.classList.remove('hidden');
-      const c=G.champ&&G.players[G.champ];
-      el.innerHTML=`<h1 class="pe-h">ピリオド終了!</h1><div class="pe-sub">今ピリオドのチャンピオンは...</div>`
-        +(ph==='p_champ'?`<div class="champ-box">${c?esc(c.name):'該当なし'}</div>`:'')
-        +`<div class="pe-foot">${sortValid(P)?'Spaceキーで山分けクイズへ':'Spaceキーでピリオド選択へ'}</div>`;
+      el.innerHTML=champHTML(P,ph==='p_champ')+`<div class="pe-foot">${sortValid(P)?'Spaceキーで山分けクイズへ':'Spaceキーでピリオド選択へ'}</div>`;
+      fitIn(el);
     }
     if(ph==='sort_reveal'||ph==='sort_result'){
       const c=G.champ&&G.players[G.champ];
