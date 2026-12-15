@@ -138,8 +138,8 @@ body.host{overflow:hidden;user-select:none;height:100vh;font-family:'M PLUS Roun
 .sr-ans{display:flex;flex-direction:column;gap:20px}
 .sr-lbl{font-weight:bold;font-size:30px;margin-bottom:20px;height:36px}
 .sr-lbl.gold{color:#ffd700}.sr-lbl.cyan{color:#00ffff;text-align:left}
-.sb{width:80px;height:80px;border-width:4px;font-size:40px;box-shadow:0 5px 15px rgba(0,0,0,.5)}
-.sb.q{background:#556}
+.srb{width:80px;height:80px;border-width:4px;font-size:40px;box-shadow:0 5px 15px rgba(0,0,0,.5)}
+.srb.q{background:#556}
 .sr-row{display:flex;align-items:center;gap:20px;opacity:0;transform:translateX(50px)}
 .sr-row.vis{opacity:1;transform:none}
 .sr-row.new{animation:srin .5s}
@@ -389,6 +389,15 @@ body.client{min-height:100vh;min-height:100dvh;background:linear-gradient(135deg
     <div class="sb hidden" id="tab-sound">
       <h3>音源</h3>
       <div class="note">ファイルはこのPCのブラウザに保存されます（データタブの「音源も含めて書き出す」で持ち運べます）。</div>
+      <div class="sec" style="margin-top:12px;max-width:900px">
+        <div class="sec-h">まとめて入れる <span class="hint2">音が入ったフォルダを選ぶと、ファイル名を見て下の枠に自動で入れます</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <label class="btn blue">📁 フォルダごと読み込む<input type="file" id="aud-dir" webkitdirectory multiple class="hidden"></label>
+          <label class="btn">ファイルをまとめて選ぶ<input type="file" id="aud-multi" accept="audio/*" multiple class="hidden"></label>
+        </div>
+        <div class="note" style="margin-top:6px">ファイル名の例：シンキング／アンサーチェック（集計）／正解発表／試合終了のゴング（ピリオド終了）／ボーナス（山分けシンキング）／出題（山分け 1つずつ発表）／チャンピオン／山分け結果／鐘<br>※番組の音などは公開できないので、音のファイルはGitHubに置かず、このPCやDropboxに置いたまま読み込んでください。</div>
+        <div id="aud-bulk-res" style="margin-top:8px"></div>
+      </div>
       <div id="aud-list"></div>
       <div class="form-grid" style="margin-top:14px"><div>音量</div><input type="range" min="0" max="1" step="0.05" id="vol"></div>
     </div>
@@ -852,7 +861,7 @@ function Host(){
     const sq=P.sort,ord=normOrder(sq.order)||'1234';
     const champ=o.ca?String(o.ca).split(''):['?','?','?','?'];
     let out=false;for(let i=0;i<o.reveal;i++)if(champ[i]!==ord[i])out=true;
-    const bub=k=>/^[1-4]$/.test(k)?`<div class="ball b${k} sb">${k}</div>`:'<div class="ball sb q">?</div>';
+    const bub=k=>/^[1-4]$/.test(k)?`<div class="ball b${k} srb">${k}</div>`:'<div class="ball srb q">?</div>';
     const txt=k=>{const v=sq.options[k-1]||'',cap=(sq.captions||[])[k-1]||'';return sq.qType==='image'?(v?`<img src="${esc(v)}" alt="">`:'')+esc(cap||`選択肢${k}`):esc(v)};
     let h=`<h2 class="sr-h">正解発表</h2><div class="sr-wrap"><div class="sr-champ ${out?'dimall':''}"><div class="sr-lbl gold">CHAMPION</div>${champ.map(bub).join('')}</div>`;
     h+=`<div class="sr-ans"><div class="sr-lbl cyan">ANSWER</div>${[0,1,2,3].map(i=>`<div class="sr-row ${i<o.reveal?'vis':''} ${i===o.reveal-1&&!o.yama?'new':''}">${bub(ord[i])}<div class="sr-txt">${txt(+ord[i])}</div></div>`).join('')}</div></div>`;
@@ -1322,6 +1331,36 @@ function Host(){
   ed.addEventListener('drop',e=>{const d=e.target.closest('.drop');if(!d)return;e.preventDefault();d.classList.remove('over');setImage(+d.dataset.k,e.dataTransfer.files[0])});
   $('#img-pick').addEventListener('change',e=>{if(pickK!=null)setImage(pickK,e.target.files[0])});
   $('#json-pick').addEventListener('change',e=>{if(e.target.files[0])doImport(e.target.files[0])});
+  /* フォルダ・複数ファイルからファイル名で振り分け */
+  const AUD_RULES=[
+    ['sort_thinking',/山分け.*シンキング|sort.?thinking|ボーナス|bonus/],
+    ['yamawake',/山分け.*結果|yamawake/],
+    ['sort_reveal',/山分け.*発表|sort.?reveal|出題/],
+    ['thinking',/シンキング|thinking/],
+    ['votes',/アンサーチェック|answer.?check|集計|votes/],
+    ['correct',/正解|correct/],
+    ['period_end',/ゴング|ピリオド終了|試合終了|period.?end|gong/],
+    ['champion',/チャンピオン|champion/],
+    ['bell',/鐘|bell/]];
+  async function bulkAudio(files){
+    files=[...files].filter(f=>/^audio\//.test(f.type)||/\.(mp3|wav|m4a|aac|ogg)$/i.test(f.name));
+    const keys=AUD.map(a=>a[0]),got={},skip=[];
+    for(const f of files){
+      const base=f.name.normalize('NFKC').toLowerCase().replace(/\.[^.]+$/,'');
+      let k=keys.find(x=>base===x);
+      if(!k){const r=AUD_RULES.find(([x,re])=>!got[x]&&re.test(base));k=r&&r[0]}
+      if(!k||got[k]){skip.push(f.name);continue}
+      got[k]=f;
+    }
+    for(const [k,f] of Object.entries(got)){await DB.set('aud_'+k,f);if(audioURL[k])URL.revokeObjectURL(audioURL[k]);audioURL[k]=URL.createObjectURL(f)}
+    renderAud();
+    const lab=k=>AUD.find(a=>a[0]===k)[1].replace(/（.*$/,'');
+    const ok=Object.entries(got).map(([k,f])=>`✓ ${esc(lab(k))} ← ${esc(f.name.normalize('NFC'))}`);
+    $('#aud-bulk-res').innerHTML=(ok.length?`<div class="iss ok">${ok.join('<br>')}</div>`:'<div class="iss ng">音のファイルが見つかりませんでした</div>')
+      +(skip.length?`<div class="iss ng" style="margin-top:6px">入れなかったファイル（名前で判断できないか、同じ枠が先に埋まりました。必要なら下の枠に個別に入れてください）：<br>${skip.map(n=>esc(n.normalize('NFC'))).join('、')}</div>`:'');
+  }
+  $('#aud-dir').addEventListener('change',e=>{bulkAudio(e.target.files);e.target.value=''});
+  $('#aud-multi').addEventListener('change',e=>{bulkAudio(e.target.files);e.target.value=''});
   $('#tab-sound').addEventListener('change',async e=>{
     const k=e.target.dataset.aud;if(!k||!e.target.files[0])return;
     const f=e.target.files[0];await DB.set('aud_'+k,f);if(audioURL[k])URL.revokeObjectURL(audioURL[k]);audioURL[k]=URL.createObjectURL(f);renderAud();
