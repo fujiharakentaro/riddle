@@ -423,7 +423,7 @@ body.client{min-height:100vh;min-height:100dvh;background:linear-gradient(135deg
         <div>4択の制限時間（標準）</div><div><input type="number" class="num" min="3" data-s="defTime"> 秒 <span class="note">問題ごとに変更もできます</span></div>
         <div>山分けの制限時間（標準）</div><div><input type="number" class="num" min="3" data-s="defSortTime"> 秒</div>
         <div>毎問の早押しベスト10</div><div><label><input type="checkbox" data-s="showSpeedRank"> 正解発表のあとに早押し順ランキングを出す</label></div>
-        <div>ラスト問題の鐘</div><div><label><input type="checkbox" data-s="bell"> ピリオド最後の問題の締切で鐘を鳴らす</label> <span class="note">音源タブの「ピリオド終了」を入れていればその音、なければ内蔵の鐘</span></div>
+        <div>ラスト問題の鐘</div><div><label><input type="checkbox" data-s="bell"> ピリオド最後の問題の締切で鐘を鳴らす</label> <span class="note">音源タブの「ピリオド終了」→「鐘」の順に、入れてある音を鳴らす（どちらも未設定なら無音）</span></div>
         <div>締切後の受付猶予</div><div><input type="number" class="num" min="0" step="0.5" data-s="grace"> 秒 <span class="note">通信の遅れで、時間内に押した解答が締切後に届く分を受け付けます</span></div>
       </div>
       <div class="note" style="margin-top:16px">・解答時間は各スマホで計っているので、通信の遅れで不利になりません。<br>・総合得点はピリオドをまたいで加算されます（データタブでリセット）。</div>
@@ -548,7 +548,7 @@ function Host(){
     if(now)run();else saveT=setTimeout(run,400);
   }
 
-  const AUD=[['thinking','シンキング（4択の解答中）'],['votes','集計（票数を表示）'],['correct','正解発表'],['period_end','ピリオド終了（最後の問題の締切で鳴る）'],['bell','鐘（「ピリオド終了」が未設定のとき。未設定なら内蔵の鐘）'],['champion','チャンピオン発表'],['sort_thinking','山分けシンキング'],['sort_reveal','山分け 1つずつ発表'],['yamawake','山分け結果発表']];
+  const AUD=[['thinking','シンキング（4択の解答中）'],['votes','集計（票数を表示）'],['correct','正解発表'],['period_end','ピリオド終了（最後の問題の締切で鳴る）'],['bell','鐘（「ピリオド終了」が未設定のとき）'],['champion','チャンピオン発表'],['sort_thinking','山分けシンキング'],['sort_reveal','山分け 1つずつ発表'],['yamawake','山分け結果発表']];
   const audioURL={};
   let bgm=null,AC=null;
   function playAudio(k,isBgm){
@@ -559,18 +559,8 @@ function Host(){
     return true;
   }
   function stopBgm(){if(bgm){bgm.pause();bgm=null}}
-  /* 鐘（音源がなければ内蔵の合成音） */
-  function playBell(){
-    if(playAudio('bell'))return;
-    try{
-      AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-      const now=AC.currentTime,vol=Math.max(.0001,+S.volume*.35);
-      for(let r=0;r<3;r++){const t=now+r*.5;[[784,1],[1568,.5],[2352,.25],[3136,.12]].forEach(([f,a])=>{
-        const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;
-        g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol*a,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+1.8);
-        o.connect(g).connect(AC.destination);o.start(t);o.stop(t+1.9)})}
-    }catch(e){}
-  }
+  /* 鐘（音源タブで入れた音だけ。内蔵の音はなし） */
+  function playBell(){return playAudio('bell')}
 
   const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','','']});
   const newSort=()=>({on:true,q:'',time:'',qType:'text',options:['','','',''],captions:['','','',''],order:''});
@@ -1197,7 +1187,7 @@ function Host(){
     $('#plist').innerHTML=ids.length?ids.map(id=>{const p=G.players[id];return `<div class="prow2"><span class="dot ${isOnline(id)?'on':''}"></span><span class="nm">${esc(p.name)}${p.bot?' <span class="note">(ダミー)</span>':''}</span><span>総合 ${p.total}P</span><button class="btn red" data-act="delPlayer" data-id="${esc(id)}">削除</button></div>`}).join(''):'<div class="note" style="padding:10px">まだ誰もいません</div>';
   }
   function renderAud(){
-    $('#aud-list').innerHTML=AUD.map(([k,label])=>`<div class="aud-row"><b>${label}</b><span class="${audioURL[k]?'ok-t':'none-t'}">${audioURL[k]?'設定済み':'未設定'}</span><input type="file" accept="audio/*" data-aud="${k}"><span><button class="btn" data-act="playAud" data-k="${k}" ${audioURL[k]||k==='bell'?'':'disabled'}>▶</button> <button class="btn" data-act="stopAud">■</button> <button class="btn red" data-act="delAud" data-k="${k}" ${audioURL[k]?'':'disabled'}>削除</button></span></div>`).join('');
+    $('#aud-list').innerHTML=AUD.map(([k,label])=>`<div class="aud-row"><b>${label}</b><span class="${audioURL[k]?'ok-t':'none-t'}">${audioURL[k]?'設定済み':'未設定'}</span><input type="file" accept="audio/*" data-aud="${k}"><span><button class="btn" data-act="playAud" data-k="${k}" ${audioURL[k]?'':'disabled'}>▶</button> <button class="btn" data-act="stopAud">■</button> <button class="btn red" data-act="delAud" data-k="${k}" ${audioURL[k]?'':'disabled'}>削除</button></span></div>`).join('');
   }
 
   function download(name,obj){
