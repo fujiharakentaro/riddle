@@ -277,6 +277,7 @@ input.num{width:80px}
 .drop{height:96px;border:2px dashed #9fb0c8;background:#fff;display:flex;align-items:center;justify-content:center;color:#7a879b;cursor:pointer;border-radius:8px;overflow:hidden;font-size:13px}
 .drop:hover,.drop.over{border-color:#1b5fd6;color:#1b5fd6;background:#eef4ff}
 .drop img{max-height:100%;max-width:100%;object-fit:contain;pointer-events:none}
+.drop.pt{border-color:#1a66ff;box-shadow:0 0 0 3px rgba(26,102,255,.25)}
 .drop.has{width:144px;height:96px;flex:none;background:#000}
 .drop.has img{width:100%;height:100%;object-fit:cover}
 .img-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.img-row .mini{white-space:nowrap}
@@ -1177,7 +1178,7 @@ function Host(){
     const noteIn=isSort?'':`<input class="note-in" data-f="note" data-k="${k}" value="${esc((Q.notes||[])[k]||'')}" placeholder="補足：正解発表のときだけ出す文字（任意）">`;
     let input;
     if(Q.qType==='image'){
-      input=`<div class="ocol"><div class="img-row"><div class="drop ${v?'has':''}" data-act="pickImg" data-k="${k}" title="クリックで別の画像に差し替え">${v?`<img src="${esc(v)}" alt="">`:'クリック、または画像をここにドロップ'}</div>${v?`<button class="mini" data-act="cropImg" data-k="${k}">✂ トリミング</button><button class="mini" data-act="clrImg" data-k="${k}">画像を消す</button>`:''}</div>
+      input=`<div class="ocol"><div class="img-row"><div class="drop ${v?'has':''} ${pasteK===k&&pasteT===Q?'pt':''}" data-act="pickImg" data-k="${k}" title="クリックで選ぶ・ドロップ・⌘Vで貼り付け">${v?`<img src="${esc(v)}" alt="">`:'クリック・ドロップ<br>または ⌘V で貼り付け'}</div>${v?`<button class="mini" data-act="cropImg" data-k="${k}">✂ トリミング</button><button class="mini" data-act="clrImg" data-k="${k}">画像を消す</button>`:''}</div>
         <input data-f="cap" data-k="${k}" value="${esc(Q.captions[k])}" placeholder="画像の下に出す文字（任意）">${noteIn}</div>`;
     }else input=isSort?`<input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">`:`<div class="ocol"><input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">${noteIn}</div>`;
     return `<div class="orow ${ok?'is-ok':''}">${ballHTML(k+1)}${input}${isSort?'':`<button class="okbtn" data-act="setCorrect" data-k="${k}">${ok?'✓ 正解':'正解にする'}</button>`}</div>`;
@@ -1277,7 +1278,7 @@ function Host(){
       fr.readAsDataURL(file);
     });
   }
-  let pickK=null;
+  let pickK=null,pasteK=null,pasteT=null; // pasteK: ⌘Vで貼る先（最後に触った画像枠）
   async function setImage(k,file){
     const T=target();if(!T||!file||!file.type.startsWith('image/'))return;
     try{
@@ -1565,6 +1566,19 @@ function Host(){
   ed.addEventListener('change',e=>{
     const el=e.target;
     if(el.dataset.f==='zoom'){target().zoom=el.checked;savePeriods(true);renderPreview()}
+  });
+  // ⌘V（Ctrl+V）で画像を貼り付け：最後に触った枠、なければ空いている最初の枠へ
+  ed.addEventListener('pointerover',e=>{const d=e.target.closest('.drop');if(d&&(pasteK!==+d.dataset.k||pasteT!==target())){pasteK=+d.dataset.k;pasteT=target();ed.querySelectorAll('.drop.pt').forEach(x=>x.classList.remove('pt'));d.classList.add('pt')}});
+  document.addEventListener('paste',async e=>{
+    if(curView!=='v-setup'||document.getElementById('crop'))return;
+    const T=target();if(!T||T.qType!=='image')return;
+    const items=[...(e.clipboardData?.items||[])];
+    const it=items.find(x=>x.kind==='file'&&x.type.startsWith('image/'));
+    if(!it)return; // 文字の貼り付けはそのまま
+    e.preventDefault();
+    let k=pasteT===T?pasteK:null;
+    if(k==null||k<0||k>3){k=T.options.findIndex(v=>!v);if(k<0){note('貼り付ける枠を決めてください。\n画像の枠にマウスを乗せてから ⌘V を押すと、その枠に入ります。');return}}
+    pasteK=k;pasteT=T;setImage(k,it.getAsFile());
   });
   ['dragenter','dragover'].forEach(t=>ed.addEventListener(t,e=>{const d=e.target.closest('.drop');if(d){e.preventDefault();e.dataTransfer.dropEffect='copy';d.classList.add('over')}}));
   ed.addEventListener('dragleave',e=>{const d=e.target.closest('.drop');if(d)d.classList.remove('over')});
