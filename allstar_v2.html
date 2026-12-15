@@ -104,21 +104,18 @@ body.host{overflow:hidden;user-select:none;height:100vh;font-family:'M PLUS Roun
 .oimg{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;background:#000;transform-origin:center center;z-index:1}
 .zoom .oimg{animation-name:zoomOut;animation-timing-function:linear;animation-fill-mode:forwards}
 @keyframes zoomOut{from{transform:scale(5)}to{transform:scale(1)}}
-.onote{font-size:.5em;font-weight:500;margin-left:.7em;color:#fff6c8;text-shadow:0 0 4px #003;animation:noteIn .4s ease-out both}
-.lay-grid .has-note .oval{bottom:80px;top:80px}
-.lay-grid .has-note .onote-bar{height:76px;padding:0 20px}
-.lay-img .has-note .vc,.lay-grid .has-note .vc{bottom:auto;top:12px}
-.lay-img .has-note .onote-bar{padding:0 20px}
-.lay-grid .onote-bar,.lay-img .onote-bar:not(.up){border-radius:0 0 16px 16px}
-.onote-bar{position:absolute;left:0;right:0;bottom:0;height:60px;background:rgba(255,221,0,.92);color:#1a1000;display:flex;align-items:center;justify-content:center;font-weight:800;z-index:5;padding:0 130px 0 16px;text-align:center;animation:noteIn .4s ease-out both}
-.onote-bar.up{bottom:64px}
+.onote{font-size:.62em;font-weight:800;margin-left:.1em;display:inline-block;animation:noteIn .4s ease-out both}
 @keyframes noteIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.ocap{position:absolute;left:0;right:0;bottom:0;height:64px;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;z-index:4;padding:0 130px 0 16px;text-align:center}
-.lay-img .vc,.lay-grid .vc{right:12px;bottom:12px;background:#0044aa;border:3px solid #fff;border-radius:15px;padding:0 22px;min-width:70px;font-size:56px;text-align:center;z-index:20}
+.ocap{position:absolute;left:10px;right:150px;bottom:10px;height:72px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#111;font-weight:900;z-index:4;padding:0 14px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.lay-img .vc,.lay-grid .vc{right:10px;bottom:10px;height:72px;line-height:72px;background:linear-gradient(to bottom,#3a4f86,#1b2a55);border:3px solid #fff;border-radius:10px;padding:0 18px;min-width:120px;font-size:56px;text-align:right;color:#fff;text-shadow:2px 2px 0 #000;z-index:20}
+.lay-list .vc{background:linear-gradient(to bottom,#3a4f86,#1b2a55);border:3px solid #fff;border-radius:14px;padding:0 24px;min-width:140px;text-align:right;color:#fff;font-size:76px;line-height:110px}
+.lay-img .op,.lay-grid .op{border:6px solid #fff!important}
 /* 正解の光・不正解の暗転 */
-.op.dim{filter:grayscale(100%) brightness(.3);opacity:.6}
-.op.hl{animation:flash .4s infinite alternate;z-index:20;box-shadow:0 0 50px #fff;border-color:#fff!important}
-@keyframes flash{from{filter:brightness(100%)}to{filter:brightness(150%)}}
+.op.dim{} /* 本家どおり不正解は暗くしない */
+.op.hl{z-index:20;border-color:#ff2200!important;box-shadow:0 0 0 6px #ff9a00,0 0 40px 8px rgba(255,90,0,.85);animation:hlGlow .7s ease-in-out infinite alternate}
+.lay-img .op.hl,.lay-grid .op.hl{border-color:#ff2200!important}
+.op.hl .vc{background:linear-gradient(to bottom,#ff3b2f,#c40000);color:#ffe600;border-color:#fff}
+@keyframes hlGlow{from{box-shadow:0 0 0 6px #ff9a00,0 0 20px 4px rgba(255,90,0,.6)}to{box-shadow:0 0 0 6px #ffb800,0 0 50px 12px rgba(255,90,0,.95)}}
 /* タイマー（右下の丸） */
 .timer{width:200px;height:200px;flex-shrink:0;border-radius:50%;background:radial-gradient(circle at 30% 30%,#555,#000);border:8px solid #fff;box-shadow:0 0 36px #f00;display:flex;justify-content:center;align-items:center;z-index:100}
 .tnum{font-family:'Anton';font-size:110px;color:#ff0000;text-shadow:0 0 14px #ff0000;line-height:1}
@@ -939,6 +936,7 @@ function Host(){
     const showV=o.phase==='votes'||o.phase==='correct',showC=o.phase==='correct';
     const opt=k=>o.blank?'':(Q.options[k]||'');
     const note=k=>showC&&!o.blank?((Q.notes||[])[k]||'').trim():'';
+    const nt=k=>note(k)?`<small class="onote">（${esc(note(k))}）</small>`:''; // 補足は（ ）で小さく後ろに
     const cls=k=>showC?(String(k+1)===String(o.correct)?'hl':'dim'):'';
     let h=`<div class="stage lay-${lay} ${showV?'show-votes':''} ${o.zoom?'zoom':''}">${DECO}<div class="plabel">${esc(o.label||'')}</div>`;
     h+=`<div class="qc"><div class="qi">Q</div><div class="qt fit" data-fit="72,26"><span>${esc(o.blank?'':Q.q)}</span></div></div><div class="sbody"><div class="opts">`;
@@ -947,13 +945,9 @@ function Host(){
       if(lay==='img'){
         inner=v?`<img class="oimg" src="${esc(v)}" alt="" ${o.zoom?`style="animation-duration:${o.zoom.dur}s;animation-delay:${o.zoom.delay}s"`:''}>`:'';
         const cap=o.blank?'':((Q.captions||[])[k]||'');
-        if(cap)inner+=`<div class="ocap fit" data-fit="40,18"><span>${esc(cap)}</span></div>`;
-        if(note(k))inner+=`<div class="onote-bar fit ${cap?'up':''}" data-fit="36,16"><span>${esc(note(k))}</span></div>`;
-      }else if(lay==='grid'){
-        inner=`<div class="oval fit" data-fit="96,30"><span>${esc(v)}</span></div>`;
-        if(note(k))inner+=`<div class="onote-bar fit" data-fit="36,16"><span>${esc(note(k))}</span></div>`;
-      }else inner=`<div class="oval fit" data-fit="76,28"><span>${esc(v)}${note(k)?`<small class="onote">${esc(note(k))}</small>`:''}</span></div>`;
-      h+=`<div class="op bd${k+1} ${cls(k)} ${note(k)&&lay!=='list'?'has-note':''}"><div class="ball b${k+1} onum">${k+1}</div>${inner}<div class="vc">${showV&&o.votes?o.votes[k]:0}</div></div>`;
+        if(cap||note(k))inner+=`<div class="ocap fit" data-fit="44,18"><span>${cap?esc(cap)+nt(k):esc(note(k))}</span></div>`;
+      }else inner=`<div class="oval fit" data-fit="${lay==='grid'?'96,30':'76,28'}"><span>${esc(v)}${nt(k)}</span></div>`;
+      h+=`<div class="op bd${k+1} ${cls(k)}"><div class="ball b${k+1} onum">${k+1}</div>${inner}<div class="vc">${showV&&o.votes?o.votes[k]:0}</div></div>`;
     }
     h+=`</div><div class="scol"><div class="pside"><span>${esc(o.side||'')}</span></div><div class="timer ${o.timer==null?'hide':''}"><span class="tnum">${o.timer??''}</span></div></div></div>`;
     return h+'</div>';
