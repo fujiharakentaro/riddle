@@ -1566,9 +1566,29 @@ function Host(){
     const el=e.target;
     if(el.dataset.f==='zoom'){target().zoom=el.checked;savePeriods(true);renderPreview()}
   });
-  ed.addEventListener('dragover',e=>{const d=e.target.closest('.drop');if(d){e.preventDefault();d.classList.add('over')}});
+  ['dragenter','dragover'].forEach(t=>ed.addEventListener(t,e=>{const d=e.target.closest('.drop');if(d){e.preventDefault();e.dataTransfer.dropEffect='copy';d.classList.add('over')}}));
   ed.addEventListener('dragleave',e=>{const d=e.target.closest('.drop');if(d)d.classList.remove('over')});
-  ed.addEventListener('drop',e=>{const d=e.target.closest('.drop');if(!d)return;e.preventDefault();d.classList.remove('over');setImage(+d.dataset.k,e.dataTransfer.files[0])});
+  ed.addEventListener('drop',async e=>{
+    const d=e.target.closest('.drop');if(!d)return;e.preventDefault();d.classList.remove('over');
+    const k=+d.dataset.k,dt=e.dataTransfer;
+    const f=[...(dt.files||[])].find(x=>x.type.startsWith('image/'));
+    if(f){setImage(k,f);return}
+    // ブラウザの画像をドラッグしてきた場合はURLから読み込む
+    let url=(dt.getData('text/uri-list')||'').split('\n').find(x=>x&&!x.startsWith('#'))||'';
+    if(!url){const m=(dt.getData('text/html')||'').match(/<img[^>]+src="([^"]+)"/i);if(m)url=m[1].replace(/&amp;/g,'&')}
+    if(url){
+      try{const r=await fetch(url);const b=await r.blob();if(!b.type.startsWith('image/'))throw 0;setImage(k,new File([b],'drop',{type:b.type}))}
+      catch(_){note('このサイトの画像は直接読み込めませんでした。\n画像を一度パソコンに保存してから、そのファイルをドロップしてください。')}
+      return;
+    }
+    note(dt.files&&dt.files.length?'画像ファイル（JPG・PNG・GIFなど）をドロップしてください。':'画像を読み込めませんでした。\n画像ファイルをドロップしてください。');
+  });
+  // 枠の外に落としたとき、ブラウザが画像を開いて画面が切り替わるのを防ぐ
+  ['dragenter','dragover','drop'].forEach(t=>addEventListener(t,e=>{
+    if(e.defaultPrevented||!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;
+    if(e.target.closest&&e.target.closest('input[type=file]'))return;
+    e.preventDefault();if(t!=='drop')e.dataTransfer.dropEffect='none';
+  }));
   $('#img-pick').addEventListener('change',e=>{if(pickK!=null)setImage(pickK,e.target.files[0])});
   $('#json-pick').addEventListener('change',e=>{if(e.target.files[0])doImport(e.target.files[0])});
   /* フォルダ・複数ファイルからファイル名で振り分け */
