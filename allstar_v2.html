@@ -325,7 +325,7 @@ body.client{min-height:100vh;min-height:100dvh;background:linear-gradient(135deg
         <div class="names" id="entry-names"></div>
       </div>
     </div>
-    <div class="ov-row"><button class="btn" data-go="title">タイトルへ戻る</button></div>
+    <div class="ov-row"><button class="btn" data-go="title">タイトルへ戻る</button><button class="btn red" data-act="freshStart">🔄 QRを新しくして参加者をリセット</button></div>
   </section>
 
   <section id="v-setup" class="scr hidden">
@@ -364,9 +364,10 @@ body.client{min-height:100vh;min-height:100dvh;background:linear-gradient(135deg
           <div style="margin-top:8px" id="net-setup"></div>
           <div style="margin-top:10px;display:flex;gap:8px">
             <button class="btn blue" data-act="copyUrl">URLをコピー</button>
-            <button class="btn red" data-act="remakePeer">接続IDを作り直す</button>
+            <button class="btn red" data-act="freshStart">🔄 QRを新しくして参加者をリセット</button>
+            <button class="btn" data-act="remakePeer">QRだけ作り直す</button>
           </div>
-          <div class="note" style="margin-top:6px">接続IDはこのPCに保存されるので、ページを再読み込みしても同じQRのままです。作り直すとQRが変わり、全員が読み直しになります。</div>
+          <div class="note" style="margin-top:6px">QRはこのPCに保存されるので、ページを再読み込みしても同じQRのままです。<br><b>本番前に「QRを新しくして参加者をリセット」</b>を押すと、テストで入ったスマホやダミーが全部消え、古いQRでは入れなくなります（問題・音源・設定はそのまま）。</div>
         </div>
       </div>
       <h3>参加者 <span id="pcount"></span></h3>
@@ -1290,7 +1291,15 @@ function Host(){
       case 'stopAud':stopBgm();break;
       case 'delAud':await DB.del('aud_'+el.dataset.k);delete audioURL[el.dataset.k];renderAud();break;
       case 'copyUrl':if(hostURL){navigator.clipboard?.writeText(hostURL).then(()=>alert('コピーしました'),()=>{$('#url-setup').select()})}break;
-      case 'remakePeer':if(confirm('接続IDを作り直しますか？\nQRコードが変わり、参加中の人は全員読み直しになります。'))restartPeer(true);break;
+      case 'remakePeer':if(confirm('QRを作り直しますか？\nQRコードが変わり、参加中の人は全員読み直しになります（参加者リストは残ります）。'))restartPeer(true);break;
+      case 'freshStart':{
+        if(!confirm('QRを新しくして、参加者と得点を全部リセットしますか？\n\n・テストで入ったスマホ・ダミーは全部消えます\n・古いQRでは入れなくなります\n・問題、音源、設定はそのまま残ります'))return;
+        stopBgm();toggleOverall(false);toggleQr(false);
+        const round=G.round;G=freshGame();G.round=round+1;saveG();
+        restartPeer(true);renderStatus();
+        if(curView==='v-setup')renderSetup();
+        if(curView==='v-entry')$('#entry-names').innerHTML='';
+        break}
       case 'saveTurn':S.turnUrl=$('#turn-url').value.trim();S.turnUser=$('#turn-user').value.trim();S.turnPass=$('#turn-pass').value.trim();saveS();restartPeer(false);alert('保存しました。QRのURLが変わるので、参加者には読み直してもらってください。');break;
       case 'addBots':{let n=Object.values(G.players).filter(p=>p.bot).length;for(let i=0;i<5;i++){const id='bot-'+uid(6);G.players[id]={name:uniqName('ダミー'+(++n),id),total:0,tc:0,tt:0,bot:true};if(inPeriod())G.ps[id]={s:0,c:0,t:0}}saveG();renderStatus();renderPlist();break}
       case 'delBots':Object.keys(G.players).forEach(id=>{if(G.players[id].bot)removePlayer(id)});saveG();renderStatus();renderPlist();break;
