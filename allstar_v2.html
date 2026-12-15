@@ -237,6 +237,12 @@ body.host{overflow:hidden;user-select:none;height:100vh;font-family:'M PLUS Roun
 .ol-q{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 16px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;font-size:13px;margin-top:2px}
 .ol-q:hover{background:#f0f4fb}.ol-q.on{background:#dbe7ff;font-weight:700}
 .ol-q b{color:#0b2f8a;min-width:30px}
+.grip{color:#9aa8c0;cursor:grab;font-size:14px;margin-left:-8px;user-select:none}
+.ol-q[data-dsort]{padding-left:22px}
+.ol-q.dragging,.ol-p.dragging{opacity:.4}
+.ol-q.drop-before{box-shadow:inset 0 3px 0 #1a66ff}.ol-q.drop-after{box-shadow:inset 0 -3px 0 #1a66ff}
+.ol-p.drop-before{box-shadow:0 -3px 0 #1a66ff}.ol-p.drop-after{box-shadow:0 3px 0 #1a66ff}
+.ol-tip{font-size:11px;color:#8090a8;margin:4px 2px 0}
 .ol-qt{overflow:hidden;text-overflow:ellipsis;color:#445}
 .ol-qt.empty{color:#a0a8b6}
 .st{width:10px;height:10px;border-radius:50%;flex-shrink:0;background:#22a447}.st.ng{background:#f59e0b}.st.none{background:#c5ccd6}
@@ -1132,16 +1138,17 @@ function Host(){
     const nw=periods.reduce((a,p)=>a+p.questions.filter(q=>qIssues(q).length).length+(sortIssues(p.sort).length?1:0),0);
     let h=`<div class="ol-sum">全 <b>${periods.length}</b> ピリオド・<b>${nq}</b> 問${nw?`<br><span class="w">⚠ 入力が足りない問題 ${nw}件</span>`:'<br>✓ すべて入力済み'}</div>`;
     periods.forEach((P,pi)=>{
-      h+=`<div class="ol-p ${sel.p===pi&&sel.q==null?'on':''}" data-act="sel" data-p="${pi}">${esc(P.title)}<span class="cnt">${P.questions.length}問</span></div>`;
+      h+=`<div class="ol-p ${sel.p===pi&&sel.q==null?'on':''}" data-act="sel" data-p="${pi}" draggable="true" data-dp="${pi}"><span class="grip">⠿</span>${esc(P.title)}<span class="cnt">${P.questions.length}問</span></div>`;
       P.questions.forEach((Q,qi)=>{
         const ng=qIssues(Q).length;
-        h+=`<div class="ol-q ${sel.p===pi&&sel.q===qi?'on':''}" data-act="sel" data-p="${pi}" data-q="${qi}"><span class="st ${ng?'ng':''}"></span><b>Q${qi+1}</b><span class="ol-qt ${Q.q?'':'empty'}">${esc(Q.q||'（問題文なし）')}</span></div>`;
+        h+=`<div class="ol-q ${sel.p===pi&&sel.q===qi?'on':''}" data-act="sel" data-p="${pi}" data-q="${qi}" draggable="true" data-dq="${pi},${qi}"><span class="grip">⠿</span><span class="st ${ng?'ng':''}"></span><b>Q${qi+1}</b><span class="ol-qt ${Q.q?'':'empty'}">${esc(Q.q||'（問題文なし）')}</span></div>`;
       });
       const so=P.sort.on!==false;const sng=sortIssues(P.sort).length;
-      h+=`<div class="ol-q ${sel.p===pi&&sel.q==='sort'?'on':''}" data-act="sel" data-p="${pi}" data-q="sort"><span class="st ${!so?'none':sng?'ng':''}"></span><b>★</b><span class="ol-qt">山分けクイズ${so?'':'（なし）'}</span></div>`;
+      h+=`<div class="ol-q ${sel.p===pi&&sel.q==='sort'?'on':''}" data-act="sel" data-p="${pi}" data-q="sort" data-dsort="${pi}"><span class="st ${!so?'none':sng?'ng':''}"></span><b>★</b><span class="ol-qt">山分けクイズ${so?'':'（なし）'}</span></div>`;
       h+=`<div class="ol-add"><button class="mini" data-act="addQ" data-p="${pi}">＋ 問題を追加</button><button class="mini" data-act="paste" data-p="${pi}">まとめて貼り付け</button></div>`;
     });
     h+=`<button class="btn blue ol-addp" data-act="addP">＋ ピリオドを追加</button>`;
+    if(periods.length)h+=`<div class="ol-tip">⠿ をドラッグすると問題・ピリオドの順番を入れ替えられます（別のピリオドへも移せます）</div>`;
     $('#ol').innerHTML=h;
   }
   function optRow(Q,k,isSort){
@@ -1346,6 +1353,49 @@ function Host(){
   /* ---------- 操作（クリック・入力） ---------- */
   function renumber(){periods.forEach((p,i)=>{if(/^第\d+ピリオド$/.test(p.title))p.title=`第${i+1}ピリオド`})}
   function removePlayer(id){delete G.players[id];delete G.ps[id];delete G.answers[id];delete G.sortAns[id];if(G.champ===id)G.champ=null}
+  /* 左の一覧をドラッグで並べ替え */
+  let drag=null;
+  const olClear=()=>document.querySelectorAll('#ol .drop-before,#ol .drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));
+  function dropSpot(e){
+    const t=e.target.closest('#ol [data-dq],#ol [data-dsort],#ol [data-dp]');if(!t||!drag)return null;
+    const r=t.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;
+    if(drag.type==='p'){
+      const pi=+(t.dataset.dp??(t.dataset.dq?t.dataset.dq.split(',')[0]:t.dataset.dsort));
+      const head=document.querySelector(`#ol [data-dp="${pi}"]`);
+      return {el:head,pi,after:t.dataset.dp!=null?after:true};
+    }
+    if(t.dataset.dp!=null)return {el:t,pi:+t.dataset.dp,qi:0,after:true,head:true}; // ピリオド見出し＝先頭へ
+    if(t.dataset.dsort!=null){const pi=+t.dataset.dsort;return {el:t,pi,qi:periods[pi].questions.length,after:false}}
+    const [pi,qi]=t.dataset.dq.split(',').map(Number);return {el:t,pi,qi:qi+(after?1:0),after};
+  }
+  document.addEventListener('dragstart',e=>{
+    const q=e.target.closest&&e.target.closest('#ol [data-dq]'),pp=e.target.closest&&e.target.closest('#ol [data-dp]');
+    if(q){const [pi,qi]=q.dataset.dq.split(',').map(Number);drag={type:'q',pi,qi};q.classList.add('dragging')}
+    else if(pp){drag={type:'p',pi:+pp.dataset.dp};pp.classList.add('dragging')}
+    else return;
+    e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','')}catch(_){}
+  });
+  document.addEventListener('dragover',e=>{
+    if(!drag)return;const sp=dropSpot(e);if(!sp)return;
+    e.preventDefault();e.dataTransfer.dropEffect='move';olClear();
+    if(sp.head)sp.el.classList.add('drop-after');else sp.el.classList.add(sp.after?'drop-after':'drop-before');
+  });
+  document.addEventListener('dragend',()=>{drag=null;olClear();document.querySelectorAll('#ol .dragging').forEach(x=>x.classList.remove('dragging'))});
+  document.addEventListener('drop',e=>{
+    if(!drag)return;const sp=dropSpot(e);if(!sp)return;e.preventDefault();
+    if(drag.type==='q'){
+      const from=periods[drag.pi].questions;const Q=from[drag.qi];let to=sp.qi;
+      from.splice(drag.qi,1);
+      if(sp.pi===drag.pi&&drag.qi<to)to--;
+      periods[sp.pi].questions.splice(to,0,Q);
+      sel={p:sp.pi,q:to};
+    }else{
+      const P=periods[drag.pi];let to=sp.pi+(sp.after?1:0);
+      periods.splice(drag.pi,1);if(drag.pi<to)to--;
+      periods.splice(to,0,P);renumber();sel={p:to,q:null};
+    }
+    drag=null;olClear();savePeriods(true);renderProb();
+  });
   document.addEventListener('click',async e=>{
     const go=e.target.closest('[data-go]');
     if(go){showView('v-'+go.dataset.go);return}
