@@ -101,7 +101,7 @@ body.host{overflow:hidden;user-select:none;height:100vh;font-family:'M PLUS Roun
 .lay-grid .op{background:linear-gradient(to bottom,#222,#000)}
 .lay-img .onum,.lay-grid .onum{position:absolute;top:12px;left:12px;margin:0;width:84px;height:84px;font-size:50px;box-shadow:2px 2px 5px rgba(0,0,0,.5)}
 .lay-grid .oval{position:absolute;inset:100px 28px 80px;height:auto;padding:0;justify-content:center;text-align:center}
-.oimg{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:fill;transform-origin:center center;z-index:1}
+.oimg{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;background:#000;transform-origin:center center;z-index:1}
 .zoom .oimg{animation-name:zoomOut;animation-timing-function:linear;animation-fill-mode:forwards}
 @keyframes zoomOut{from{transform:scale(5)}to{transform:scale(1)}}
 .onote{font-size:.5em;font-weight:500;margin-left:.7em;color:#fff6c8;text-shadow:0 0 4px #003;animation:noteIn .4s ease-out both}
@@ -277,6 +277,26 @@ input.num{width:80px}
 .drop{height:96px;border:2px dashed #9fb0c8;background:#fff;display:flex;align-items:center;justify-content:center;color:#7a879b;cursor:pointer;border-radius:8px;overflow:hidden;font-size:13px}
 .drop:hover,.drop.over{border-color:#1b5fd6;color:#1b5fd6;background:#eef4ff}
 .drop img{max-height:100%;max-width:100%;object-fit:contain;pointer-events:none}
+.drop.has{width:144px;height:96px;flex:none;background:#000}
+.drop.has img{width:100%;height:100%;object-fit:cover}
+.img-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.img-row .mini{white-space:nowrap}
+/* トリミング */
+#crop{position:fixed;inset:0;z-index:9998;background:rgba(0,0,20,.8);display:flex;align-items:center;justify-content:center;font-family:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN',sans-serif}
+#crop .cr-box{background:linear-gradient(to bottom,#0055dd,#0033aa);border:4px solid #66aaff;border-radius:22px;padding:22px 26px;color:#fff;text-align:center;box-shadow:0 12px 50px rgba(0,0,0,.6)}
+#crop h3{margin:0 0 4px;font-size:24px;color:#ffdd00}
+#crop .cr-sub{font-size:14px;margin-bottom:12px;opacity:.9}
+#crop .cr-stage{position:relative;width:min(840px,86vw,calc((100vh - 250px)*1.4));aspect-ratio:7/5;background:#111 repeating-conic-gradient(#1b1b1b 0 25%,#111 0 50%) 0 0/24px 24px;overflow:hidden;border-radius:10px;cursor:grab;touch-action:none;user-select:none}
+#crop .cr-stage:active{cursor:grabbing}
+#crop .cr-stage img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none}
+#crop .cr-frame{position:absolute;left:7.14%;top:10%;width:85.72%;height:80%;box-shadow:0 0 0 2000px rgba(0,0,0,.6);outline:3px solid #ffdd00;pointer-events:none}
+#crop .cr-frame::before,#crop .cr-frame::after{content:'';position:absolute;inset:0;pointer-events:none}
+#crop .cr-frame::before{border-left:1px solid rgba(255,255,255,.35);border-right:1px solid rgba(255,255,255,.35);left:33.33%;right:33.33%}
+#crop .cr-frame::after{border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35);top:33.33%;bottom:33.33%}
+#crop .cr-ctl{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:16px;font-weight:800;flex-wrap:wrap;justify-content:center}
+#crop input[type=range]{width:320px}
+#crop button{font:inherit;font-size:16px;font-weight:900;border-radius:999px;padding:8px 20px;border:3px solid #fff;cursor:pointer;background:#002266;color:#fff}
+#crop .cr-ok{background:linear-gradient(#ffe066,#ffb800);color:#3a2400;font-size:20px;padding:10px 34px}
+#crop .cr-btns{display:flex;gap:12px;justify-content:center;margin-top:16px}
 .iss{border-radius:8px;padding:9px 12px;font-size:13px;line-height:1.7}
 .iss.ng{color:#92400e;background:#fff7e6;border:1px solid #f5c26b}
 .iss.ok{color:#166534;background:#ecfaef;border:1px solid #9be3ad}
@@ -649,8 +669,8 @@ function Host(){
   /* 鐘（音源タブで入れた音だけ。内蔵の音はなし） */
   function playBell(){return playAudio('bell')}
 
-  const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','',''],notes:['','','','']});
-  const newSort=()=>({on:true,q:'',time:'',qType:'text',options:['','','',''],captions:['','','',''],order:''});
+  const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','',''],notes:['','','',''],origs:['','','','']});
+  const newSort=()=>({on:true,q:'',time:'',qType:'text',options:['','','',''],captions:['','','',''],origs:['','','',''],order:''});
   const newPeriod=n=>({id:'p'+uid(6),title:`第${n}ピリオド`,questions:[],sort:newSort()});
   function samplePeriods(){
     const p=newPeriod(1);
@@ -664,8 +684,8 @@ function Host(){
     return arr.map((p,i)=>{
       const q=Array.isArray(p.questions)?p.questions:[];const s=p.sort||{};
       return {id:p.id||'p'+uid(6),title:String(p.title||`第${i+1}ピリオド`),
-        questions:q.map(x=>({id:x.id||'q'+uid(6),qType:x.qType==='image'?'image':'text',layout:x.layout==='grid'?'grid':'list',zoom:!!x.zoom,q:String(x.q||''),correct:['1','2','3','4'].includes(String(x.correct))?String(x.correct):'1',time:x.time||'',options:opts(x.options),captions:opts(x.captions),notes:opts(x.notes)})),
-        sort:{on:s.on!==undefined?!!s.on:!!normOrder(s.order),q:String(s.q||''),time:s.time||'',qType:s.qType==='image'?'image':'text',options:opts(s.options),captions:opts(s.captions),order:String(s.order||'')}};
+        questions:q.map(x=>({id:x.id||'q'+uid(6),qType:x.qType==='image'?'image':'text',layout:x.layout==='grid'?'grid':'list',zoom:!!x.zoom,q:String(x.q||''),correct:['1','2','3','4'].includes(String(x.correct))?String(x.correct):'1',time:x.time||'',options:opts(x.options),captions:opts(x.captions),notes:opts(x.notes),origs:opts(x.origs)})),
+        sort:{on:s.on!==undefined?!!s.on:!!normOrder(s.order),q:String(s.q||''),time:s.time||'',qType:s.qType==='image'?'image':'text',options:opts(s.options),captions:opts(s.captions),origs:opts(s.origs),order:String(s.order||'')}};
     });
   }
   const limitFor=(Q,isSort)=>Math.max(3,+Q.time||+(isSort?S.defSortTime:S.defTime)||10);
@@ -1157,8 +1177,8 @@ function Host(){
     const noteIn=isSort?'':`<input class="note-in" data-f="note" data-k="${k}" value="${esc((Q.notes||[])[k]||'')}" placeholder="補足：正解発表のときだけ出す文字（任意）">`;
     let input;
     if(Q.qType==='image'){
-      input=`<div class="ocol"><div class="drop" data-act="pickImg" data-k="${k}">${v?`<img src="${esc(v)}" alt="">`:'クリック、または画像をここにドロップ'}</div>
-        <div style="display:flex;gap:6px"><input data-f="cap" data-k="${k}" value="${esc(Q.captions[k])}" placeholder="画像の下に出す文字（任意）">${v?`<button class="mini" data-act="clrImg" data-k="${k}">画像を消す</button>`:''}</div>${noteIn}</div>`;
+      input=`<div class="ocol"><div class="img-row"><div class="drop ${v?'has':''}" data-act="pickImg" data-k="${k}" title="クリックで別の画像に差し替え">${v?`<img src="${esc(v)}" alt="">`:'クリック、または画像をここにドロップ'}</div>${v?`<button class="mini" data-act="cropImg" data-k="${k}">✂ トリミング</button><button class="mini" data-act="clrImg" data-k="${k}">画像を消す</button>`:''}</div>
+        <input data-f="cap" data-k="${k}" value="${esc(Q.captions[k])}" placeholder="画像の下に出す文字（任意）">${noteIn}</div>`;
     }else input=isSort?`<input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">`:`<div class="ocol"><input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">${noteIn}</div>`;
     return `<div class="orow ${ok?'is-ok':''}">${ballHTML(k+1)}${input}${isSort?'':`<button class="okbtn" data-act="setCorrect" data-k="${k}">${ok?'✓ 正解':'正解にする'}</button>`}</div>`;
   }
@@ -1260,7 +1280,59 @@ function Host(){
   let pickK=null;
   async function setImage(k,file){
     const T=target();if(!T||!file||!file.type.startsWith('image/'))return;
-    try{T.options[k]=await resizeImage(file);savePeriods(true);renderProb()}catch(e){note(e.message)}
+    try{
+      const src=await resizeImage(file);
+      if(file.type==='image/gif'){T.options[k]=src;if(T.origs)T.origs[k]='';savePeriods(true);renderProb();return} // GIFは動きを残すためそのまま
+      const out=await cropImage(src);if(!out)return;
+      T.options[k]=out;if(!T.origs)T.origs=['','','',''];T.origs[k]=src;savePeriods(true);renderProb();
+    }catch(e){note(e.message)}
+  }
+  /* トリミング：会場のパネルと同じ 3:2 の枠に、位置と大きさを決めて切り抜く */
+  const CROP_W=1200,CROP_H=800;
+  function cropImage(src){
+    return new Promise(res=>{
+      const im=new Image();
+      im.onerror=()=>{note('画像を読み込めません');res(null)};
+      im.onload=()=>{
+        const d=document.createElement('div');d.id='crop';
+        d.innerHTML=`<div class="cr-box"><h3>画像のトリミング</h3><div class="cr-sub">黄色い枠の中が会場のパネルに出ます（横3：縦2）。ドラッグで位置、スライダーかホイールで大きさを決めてください。</div>
+          <div class="cr-stage"><img src="${src}" alt=""><div class="cr-frame"></div></div>
+          <div class="cr-ctl">小<input type="range" min="0" max="1000" value="0">大<button data-c="cover">枠いっぱい</button><button data-c="contain">全体を入れる</button></div>
+          <div class="cr-btns"><button data-c="cancel">キャンセル</button><button class="cr-ok" data-c="ok">決定</button></div></div>`;
+        document.body.appendChild(d);
+        const st=d.querySelector('.cr-stage'),img=st.querySelector('img'),fr=d.querySelector('.cr-frame'),rg=d.querySelector('input[type=range]');
+        img.width=im.naturalWidth;img.height=im.naturalHeight;
+        let F,sMin,sMax,sCover,sc,x,y; // F=枠(ステージ座標) x,y=画像左上(枠基準)
+        const measure=()=>{const a=st.getBoundingClientRect(),b=fr.getBoundingClientRect();F={l:b.left-a.left,t:b.top-a.top,w:b.width,h:b.height}};
+        measure();
+        sCover=Math.max(F.w/im.naturalWidth,F.h/im.naturalHeight);sMin=Math.min(F.w/im.naturalWidth,F.h/im.naturalHeight);sMax=sCover*6;
+        const toR=v=>Math.round(Math.log(v/sMin)/Math.log(sMax/sMin)*1000),fromR=r=>sMin*Math.pow(sMax/sMin,r/1000);
+        const clamp=()=>{const w=im.naturalWidth*sc,h=im.naturalHeight*sc;
+          x=w>=F.w?Math.min(0,Math.max(F.w-w,x)):Math.max(0,Math.min(F.w-w,x));
+          y=h>=F.h?Math.min(0,Math.max(F.h-h,y)):Math.max(0,Math.min(F.h-h,y))};
+        const draw=()=>{clamp();img.style.transform=`translate(${F.l+x}px,${F.t+y}px) scale(${sc})`;rg.value=toR(sc)};
+        const zoomAt=(ns,cx,cy)=>{ns=Math.max(sMin,Math.min(sMax,ns));x=cx-(cx-x)*ns/sc;y=cy-(cy-y)*ns/sc;sc=ns;draw()};
+        const center=s2=>{sc=s2;x=(F.w-im.naturalWidth*sc)/2;y=(F.h-im.naturalHeight*sc)/2;draw()};
+        center(sCover);
+        let pd=null;
+        st.onpointerdown=e=>{pd={px:e.clientX,py:e.clientY,x,y};st.setPointerCapture(e.pointerId)};
+        st.onpointermove=e=>{if(!pd)return;x=pd.x+e.clientX-pd.px;y=pd.y+e.clientY-pd.py;draw()};
+        st.onpointerup=st.onpointercancel=()=>{pd=null};
+        st.onwheel=e=>{e.preventDefault();const a=st.getBoundingClientRect();zoomAt(sc*Math.exp(-e.deltaY*0.0015),e.clientX-a.left-F.l,e.clientY-a.top-F.t)};
+        rg.oninput=()=>zoomAt(fromR(+rg.value),F.w/2,F.h/2);
+        const done=v=>{removeEventListener('keydown',key,true);d.remove();res(v)};
+        const ok=()=>{
+          const cv=document.createElement('canvas');cv.width=CROP_W;cv.height=CROP_H;const g=cv.getContext('2d');
+          const k=CROP_W/F.w;g.fillStyle='#000';g.fillRect(0,0,CROP_W,CROP_H);
+          g.imageSmoothingQuality='high';g.drawImage(im,x*k,y*k,im.naturalWidth*sc*k,im.naturalHeight*sc*k);
+          done(cv.toDataURL('image/jpeg',0.9));
+        };
+        const key=e=>{e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();done(null)}else if(e.key==='Enter'){e.preventDefault();ok()}};
+        addEventListener('keydown',key,true);
+        d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c==='ok')ok();else if(c==='cancel')done(null);else if(c==='cover')center(sCover);else if(c==='contain')center(sMin)});
+      };
+      im.src=src;
+    });
   }
 
   /* まとめて貼り付け */
@@ -1426,13 +1498,14 @@ function Host(){
         const v=el.dataset.v,toImg=v==='image',wasImg=T.qType==='image';
         if(toImg!==wasImg){
           if(T.options.some(Boolean)&&!(await ask('文字と画像を切り替えると、入力済みの選択肢が消えます。よろしいですか？')))return;
-          T.options=['','','',''];T.captions=['','','',''];T.qType=toImg?'image':'text';
+          T.options=['','','',''];T.captions=['','','',''];T.origs=['','','',''];T.qType=toImg?'image':'text';
         }
         if(!toImg&&sel.q!=='sort')T.layout=v;
         savePeriods(true);renderProb();break}
       case 'setCorrect':T.correct=String(+el.dataset.k+1);savePeriods(true);renderProb();break;
       case 'pickImg':pickK=+el.dataset.k;$('#img-pick').value='';$('#img-pick').click();break;
-      case 'clrImg':T.options[+el.dataset.k]='';savePeriods(true);renderProb();break;
+      case 'cropImg':{const k=+el.dataset.k;const src=(T.origs||[])[k]||T.options[k];if(!src)return;const out=await cropImage(src);if(out){T.options[k]=out;if(!T.origs)T.origs=['','','',''];T.origs[k]=src;savePeriods(true);renderProb()}break}
+      case 'clrImg':if(T.origs)T.origs[+el.dataset.k]='';T.options[+el.dataset.k]='';savePeriods(true);renderProb();break;
       case 'sortOn':P.sort.on=el.dataset.v==='1';savePeriods(true);renderProb();break;
       case 'ordPick':{let cur=ordBuild!=null?ordBuild:(normOrder(P.sort.order)||'');const k=el.dataset.k;if(cur.length>=4)cur='';if(!cur.includes(k))cur+=k;ordBuild=cur;if(cur.length===4){P.sort.order=cur;ordBuild=null;savePeriods(true)}renderProb();break}
       case 'ordReset':ordBuild='';P.sort.order='';savePeriods(true);renderProb();break;
