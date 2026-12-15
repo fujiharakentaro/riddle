@@ -100,10 +100,19 @@ body.host{overflow:hidden;user-select:none;height:100vh;font-family:'M PLUS Roun
 .lay-img .op,.lay-grid .op{width:100%;aspect-ratio:3/2;border-radius:20px;background:#000;border:4px solid #fff}
 .lay-grid .op{background:linear-gradient(to bottom,#222,#000)}
 .lay-img .onum,.lay-grid .onum{position:absolute;top:12px;left:12px;margin:0;width:84px;height:84px;font-size:50px;box-shadow:2px 2px 5px rgba(0,0,0,.5)}
-.lay-grid .oval{position:absolute;inset:100px 28px 80px;padding:0;justify-content:center;text-align:center}
+.lay-grid .oval{position:absolute;inset:100px 28px 80px;height:auto;padding:0;justify-content:center;text-align:center}
 .oimg{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:fill;transform-origin:center center;z-index:1}
 .zoom .oimg{animation-name:zoomOut;animation-timing-function:linear;animation-fill-mode:forwards}
 @keyframes zoomOut{from{transform:scale(5)}to{transform:scale(1)}}
+.onote{font-size:.5em;font-weight:500;margin-left:.7em;color:#fff6c8;text-shadow:0 0 4px #003;animation:noteIn .4s ease-out both}
+.lay-grid .has-note .oval{bottom:80px;top:80px}
+.lay-grid .has-note .onote-bar{height:76px;padding:0 20px}
+.lay-img .has-note .vc,.lay-grid .has-note .vc{bottom:auto;top:12px}
+.lay-img .has-note .onote-bar{padding:0 20px}
+.lay-grid .onote-bar,.lay-img .onote-bar:not(.up){border-radius:0 0 16px 16px}
+.onote-bar{position:absolute;left:0;right:0;bottom:0;height:60px;background:rgba(255,221,0,.92);color:#1a1000;display:flex;align-items:center;justify-content:center;font-weight:800;z-index:5;padding:0 130px 0 16px;text-align:center;animation:noteIn .4s ease-out both}
+.onote-bar.up{bottom:64px}
+@keyframes noteIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .ocap{position:absolute;left:0;right:0;bottom:0;height:64px;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;z-index:4;padding:0 130px 0 16px;text-align:center}
 .lay-img .vc,.lay-grid .vc{right:12px;bottom:12px;background:#0044aa;border:3px solid #fff;border-radius:15px;padding:0 22px;min-width:70px;font-size:56px;text-align:center;z-index:20}
 /* 正解の光・不正解の暗転 */
@@ -256,6 +265,7 @@ input.num{width:80px}
 .orow .ball{width:40px;height:40px;font-size:24px;border-width:3px}
 .orow input{flex:1;min-width:0}
 .ocol{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.note-in{font-size:12px!important;padding:4px 8px!important;background:#fffbe6!important;border-color:#e8d48a!important}
 .okbtn{border:1px solid #b8c6dc;background:#fff;border-radius:8px;padding:9px 12px;font-weight:700;cursor:pointer;white-space:nowrap;color:#445;font-size:13px}
 .orow.is-ok .okbtn{background:#22a447;color:#fff;border-color:#22a447}
 .drop{height:96px;border:2px dashed #9fb0c8;background:#fff;display:flex;align-items:center;justify-content:center;color:#7a879b;cursor:pointer;border-radius:8px;overflow:hidden;font-size:13px}
@@ -633,7 +643,7 @@ function Host(){
   /* 鐘（音源タブで入れた音だけ。内蔵の音はなし） */
   function playBell(){return playAudio('bell')}
 
-  const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','','']});
+  const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','',''],notes:['','','','']});
   const newSort=()=>({on:true,q:'',time:'',qType:'text',options:['','','',''],captions:['','','',''],order:''});
   const newPeriod=n=>({id:'p'+uid(6),title:`第${n}ピリオド`,questions:[],sort:newSort()});
   function samplePeriods(){
@@ -648,7 +658,7 @@ function Host(){
     return arr.map((p,i)=>{
       const q=Array.isArray(p.questions)?p.questions:[];const s=p.sort||{};
       return {id:p.id||'p'+uid(6),title:String(p.title||`第${i+1}ピリオド`),
-        questions:q.map(x=>({id:x.id||'q'+uid(6),qType:x.qType==='image'?'image':'text',layout:x.layout==='grid'?'grid':'list',zoom:!!x.zoom,q:String(x.q||''),correct:['1','2','3','4'].includes(String(x.correct))?String(x.correct):'1',time:x.time||'',options:opts(x.options),captions:opts(x.captions)})),
+        questions:q.map(x=>({id:x.id||'q'+uid(6),qType:x.qType==='image'?'image':'text',layout:x.layout==='grid'?'grid':'list',zoom:!!x.zoom,q:String(x.q||''),correct:['1','2','3','4'].includes(String(x.correct))?String(x.correct):'1',time:x.time||'',options:opts(x.options),captions:opts(x.captions),notes:opts(x.notes)})),
         sort:{on:s.on!==undefined?!!s.on:!!normOrder(s.order),q:String(s.q||''),time:s.time||'',qType:s.qType==='image'?'image':'text',options:opts(s.options),captions:opts(s.captions),order:String(s.order||'')}};
     });
   }
@@ -901,6 +911,7 @@ function Host(){
     const lay=Q.qType==='image'?'img':(Q.layout==='grid'&&!o.sort?'grid':'list');
     const showV=o.phase==='votes'||o.phase==='correct',showC=o.phase==='correct';
     const opt=k=>o.blank?'':(Q.options[k]||'');
+    const note=k=>showC&&!o.blank?((Q.notes||[])[k]||'').trim():'';
     const cls=k=>showC?(String(k+1)===String(o.correct)?'hl':'dim'):'';
     let h=`<div class="stage lay-${lay} ${showV?'show-votes':''} ${o.zoom?'zoom':''}">${DECO}<div class="plabel">${esc(o.label||'')}</div>`;
     h+=`<div class="qc"><div class="qi">Q</div><div class="qt fit" data-fit="72,26"><span>${esc(o.blank?'':Q.q)}</span></div></div><div class="sbody"><div class="opts">`;
@@ -910,8 +921,12 @@ function Host(){
         inner=v?`<img class="oimg" src="${esc(v)}" alt="" ${o.zoom?`style="animation-duration:${o.zoom.dur}s;animation-delay:${o.zoom.delay}s"`:''}>`:'';
         const cap=o.blank?'':((Q.captions||[])[k]||'');
         if(cap)inner+=`<div class="ocap fit" data-fit="40,18"><span>${esc(cap)}</span></div>`;
-      }else inner=`<div class="oval fit" data-fit="${lay==='grid'?'96,30':'76,28'}"><span>${esc(v)}</span></div>`;
-      h+=`<div class="op bd${k+1} ${cls(k)}"><div class="ball b${k+1} onum">${k+1}</div>${inner}<div class="vc">${showV&&o.votes?o.votes[k]:0}</div></div>`;
+        if(note(k))inner+=`<div class="onote-bar fit ${cap?'up':''}" data-fit="36,16"><span>${esc(note(k))}</span></div>`;
+      }else if(lay==='grid'){
+        inner=`<div class="oval fit" data-fit="96,30"><span>${esc(v)}</span></div>`;
+        if(note(k))inner+=`<div class="onote-bar fit" data-fit="36,16"><span>${esc(note(k))}</span></div>`;
+      }else inner=`<div class="oval fit" data-fit="76,28"><span>${esc(v)}${note(k)?`<small class="onote">${esc(note(k))}</small>`:''}</span></div>`;
+      h+=`<div class="op bd${k+1} ${cls(k)} ${note(k)&&lay!=='list'?'has-note':''}"><div class="ball b${k+1} onum">${k+1}</div>${inner}<div class="vc">${showV&&o.votes?o.votes[k]:0}</div></div>`;
     }
     h+=`</div><div class="scol"><div class="pside"><span>${esc(o.side||'')}</span></div><div class="timer ${o.timer==null?'hide':''}"><span class="tnum">${o.timer??''}</span></div></div></div>`;
     return h+'</div>';
@@ -1132,11 +1147,12 @@ function Host(){
   function optRow(Q,k,isSort){
     const v=Q.options[k];
     const ok=!isSort&&String(Q.correct)===String(k+1);
+    const noteIn=isSort?'':`<input class="note-in" data-f="note" data-k="${k}" value="${esc((Q.notes||[])[k]||'')}" placeholder="補足：正解発表のときだけ出す文字（任意）">`;
     let input;
     if(Q.qType==='image'){
       input=`<div class="ocol"><div class="drop" data-act="pickImg" data-k="${k}">${v?`<img src="${esc(v)}" alt="">`:'クリック、または画像をここにドロップ'}</div>
-        <div style="display:flex;gap:6px"><input data-f="cap" data-k="${k}" value="${esc(Q.captions[k])}" placeholder="画像の下に出す文字（任意）">${v?`<button class="mini" data-act="clrImg" data-k="${k}">画像を消す</button>`:''}</div></div>`;
-    }else input=`<input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">`;
+        <div style="display:flex;gap:6px"><input data-f="cap" data-k="${k}" value="${esc(Q.captions[k])}" placeholder="画像の下に出す文字（任意）">${v?`<button class="mini" data-act="clrImg" data-k="${k}">画像を消す</button>`:''}</div>${noteIn}</div>`;
+    }else input=isSort?`<input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">`:`<div class="ocol"><input data-f="opt" data-k="${k}" value="${esc(v)}" placeholder="選択肢${k+1}">${noteIn}</div>`;
     return `<div class="orow ${ok?'is-ok':''}">${ballHTML(k+1)}${input}${isSort?'':`<button class="okbtn" data-act="setCorrect" data-k="${k}">${ok?'✓ 正解':'正解にする'}</button>`}</div>`;
   }
   function issuesHTML(m){return m.length?`<div class="iss ng">⚠ ${m.map(esc).join('<br>⚠ ')}</div>`:'<div class="iss ok">✓ この問題は準備OKです</div>'}
@@ -1417,6 +1433,7 @@ function Host(){
     if(f==='q')T.q=el.value;
     if(f==='opt')T.options[+el.dataset.k]=el.value;
     if(f==='cap')T.captions[+el.dataset.k]=el.value;
+    if(f==='note'){if(!T.notes)T.notes=['','','',''];T.notes[+el.dataset.k]=el.value}
     if(f==='time')T.time=el.value===''?'':Math.max(3,Math.min(300,+el.value||0));
     savePeriods();previewSoon();
     // 入力不足の表示を更新
