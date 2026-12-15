@@ -325,6 +325,19 @@ body.client{min-height:100vh;min-height:100dvh;background:linear-gradient(135deg
 .join button{width:100%;padding:20px;font-size:20px;border-radius:5px;border:none;font-weight:bold;color:#fff;background:#0066ff;font-family:inherit}
 .join button:disabled{opacity:.6}
 .join .err{color:#ffb0a0;font-size:14px;margin-top:12px}
+/* 確認ダイアログ（ブラウザのポップアップの代わり） */
+#dlg{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,20,.72);font-family:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN',sans-serif;animation:dlgIn .15s ease-out}
+#dlg.hidden{display:none}
+#dlg .dlg-box{width:min(620px,92vw);background:linear-gradient(to bottom,#0055dd,#0033aa);border:4px solid #66aaff;border-radius:22px;box-shadow:0 12px 50px rgba(0,0,0,.6);padding:30px 32px 26px;color:#fff;text-align:center}
+#dlg .dlg-msg{font-size:22px;font-weight:800;line-height:1.6;white-space:pre-line;text-align:left}
+#dlg .dlg-msg b{display:block;font-size:26px;text-align:center;margin-bottom:10px;color:#ffdd00}
+#dlg .dlg-btns{display:flex;gap:14px;justify-content:center;margin-top:24px;flex-wrap:wrap}
+#dlg .dlg-btns button{font:inherit;font-size:20px;font-weight:900;border-radius:999px;padding:12px 30px;border:3px solid #fff;cursor:pointer;min-width:150px}
+#dlg .dlg-ok{background:linear-gradient(#ffe066,#ffb800);color:#3a2400}
+#dlg .dlg-ok.danger{background:linear-gradient(#ff6a6a,#d81b1b);color:#fff}
+#dlg .dlg-cancel{background:#002266;color:#fff}
+#dlg button:focus-visible{outline:4px solid #00eeff;outline-offset:2px}
+@keyframes dlgIn{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
@@ -500,6 +513,27 @@ body.client{min-height:100vh;min-height:100dvh;background:linear-gradient(135deg
 <div id="client" class="hidden"></div>
 
 <script>
+/* ブラウザ標準の confirm/alert の代わりに画面内のダイアログを出す */
+function dlgOpen(msg,o={}){
+  return new Promise(res=>{
+    let d=document.getElementById('dlg');
+    if(!d){d=document.createElement('div');d.id='dlg';d.className='hidden';document.body.appendChild(d)}
+    const esc2=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const lines=String(msg).split('\n');const head=lines.shift();
+    d.innerHTML=`<div class="dlg-box" role="dialog" aria-modal="true"><div class="dlg-msg"><b>${esc2(head)}</b>${esc2(lines.join('\n').replace(/^\n+/,''))}</div><div class="dlg-btns">${o.cancel===false?'':`<button class="dlg-cancel">${esc2(o.cancel||'キャンセル')}</button>`}<button class="dlg-ok ${o.danger?'danger':''}">${esc2(o.ok||'OK')}</button></div></div>`;
+    d.classList.remove('hidden');
+    const done=v=>{d.classList.add('hidden');d.innerHTML='';removeEventListener('keydown',key,true);res(v)};
+    const key=e=>{e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();done(false)}else if(e.key==='Enter'){e.preventDefault();done(true)}else if(e.key===' '||e.code==='Space'){if(!(e.target&&e.target.closest&&e.target.closest('#dlg')))e.preventDefault()}};
+    addEventListener('keydown',key,true);
+    d.querySelector('.dlg-ok').onclick=()=>done(true);
+    const c=d.querySelector('.dlg-cancel');if(c)c.onclick=()=>done(false);
+    d.onclick=e=>{if(e.target===d)done(false)};
+    (o.cancel===false?d.querySelector('.dlg-ok'):c||d.querySelector('.dlg-ok')).focus();
+  });
+}
+const ask=(msg,o)=>dlgOpen(msg,o);
+const note=msg=>dlgOpen(msg,{cancel:false});
+
 'use strict';
 /* ================================================================
    共通
@@ -564,7 +598,7 @@ function Host(){
   let saveT=null;
   function savePeriods(now){
     clearTimeout(saveT);
-    const run=()=>{saveT=null;DB.set('periods',periods).then(()=>{const s=$('#saved-ind');s.textContent='✓ 保存しました';clearTimeout(s._t);s._t=setTimeout(()=>s.textContent='',1500)}).catch(e=>alert('保存に失敗しました: '+e))};
+    const run=()=>{saveT=null;DB.set('periods',periods).then(()=>{const s=$('#saved-ind');s.textContent='✓ 保存しました';clearTimeout(s._t);s._t=setTimeout(()=>s.textContent='',1500)}).catch(e=>note('保存に失敗しました: '+e))};
     if(now)run();else saveT=setTimeout(run,400);
   }
 
@@ -726,9 +760,9 @@ function Host(){
   const sortValid=P=>!!(P&&P.sort&&P.sort.on!==false&&normOrder(P.sort.order));
   const isLastQ=()=>{const P=curP();return !!P&&G.qi===P.questions.length-1};
 
-  function startPeriod(i){
+  async function startPeriod(i){
     const P=periods[i];if(!P)return;
-    if(G.played[P.id]&&!confirm(`「${P.title}」はもう実施済みです。もう一度やりますか？\n（得点は総合得点に再び加算されます）`))return;
+    if(G.played[P.id]&&!(await ask(`「${P.title}」はもう実施済みです。もう一度やりますか？\n（得点は総合得点に再び加算されます）`)))return;
     G.pi=i;G.qi=-1;G.ps={};Object.keys(G.players).forEach(id=>G.ps[id]={s:0,c:0,t:0});
     G.champ=null;G.champInfo=null;G.yama=null;G.sortAns={};G.reveal=0;
     nextQuestion();
@@ -1028,8 +1062,8 @@ function Host(){
     const el=$('#ov-qr');const show=force??el.classList.contains('hidden');
     el.classList.toggle('hidden',!show);if(show)renderStatus();
   }
-  function menu(){
-    if(inPeriod()&&!confirm('タイトルに戻りますか？\n進行状況は保存されているので、タイトルの「再開」で続きからできます。'))return;
+  async function menu(){
+    if(inPeriod()&&!(await ask('タイトルに戻りますか？\n進行状況は保存されているので、タイトルの「再開」で続きからできます。')))return;
     stopBgm();
     if(G.phase==='answering'||G.phase==='sort_answering')closeAnswers();
     toggleOverall(false);toggleQr(false);showView('v-title');
@@ -1183,7 +1217,7 @@ function Host(){
   let pickK=null;
   async function setImage(k,file){
     const T=target();if(!T||!file||!file.type.startsWith('image/'))return;
-    try{T.options[k]=await resizeImage(file);savePeriods(true);renderProb()}catch(e){alert(e.message)}
+    try{T.options[k]=await resizeImage(file);savePeriods(true);renderProb()}catch(e){note(e.message)}
   }
 
   /* まとめて貼り付け */
@@ -1244,22 +1278,22 @@ function Host(){
     try{
       const data=JSON.parse(await file.text());
       const ps=normPeriods(data.periods);
-      if(!confirm(`${ps.length}ピリオド（${ps.reduce((a,p)=>a+p.questions.length,0)}問）を読み込みます。\n今の問題データは置き換わります。よろしいですか？`))return;
+      if(!(await ask(`${ps.length}ピリオド（${ps.reduce((a,p)=>a+p.questions.length,0)}問）を読み込みます。\n今の問題データは置き換わります。よろしいですか？`,{danger:true})))return;
       periods=ps;sel={p:0,q:null};savePeriods(true);
       if(data.settings){Object.assign(S,data.settings);saveS()}
       if(data.audio){for(const [k,u] of Object.entries(data.audio)){if(!AUD.some(a=>a[0]===k))continue;const b=await (await fetch(u)).blob();await DB.set('aud_'+k,b);audioURL[k]=URL.createObjectURL(b)}}
-      renderSetup();alert('読み込みました');
-    }catch(e){alert('読み込めませんでした：'+e.message)}
+      renderSetup();note('読み込みました');
+    }catch(e){note('読み込めませんでした：'+e.message)}
   }
   /* 旧バージョン（V41・AllStarQuizDB）からの取り込み */
   async function importOld(manual){
     try{
-      if(indexedDB.databases){const l=await indexedDB.databases();if(!l.some(d=>d.name==='AllStarQuizDB')){if(manual)alert('旧バージョンのデータが見つかりません。\n旧allstar.htmlと同じサイト・同じブラウザで開いてください。');return false}}
+      if(indexedDB.databases){const l=await indexedDB.databases();if(!l.some(d=>d.name==='AllStarQuizDB')){if(manual)note('旧バージョンのデータが見つかりません。\n旧allstar.htmlと同じサイト・同じブラウザで開いてください。');return false}}
       const db=await new Promise((res,rej)=>{const r=indexedDB.open('AllStarQuizDB');r.onupgradeneeded=()=>{r.transaction.abort()};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
       const getV=(st,k)=>new Promise(res=>{if(!db.objectStoreNames.contains(st)){res(null);return}const q=db.transaction(st).objectStore(st).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)});
       const old=await getV('data','periods');
-      if(!Array.isArray(old)||!old.length){if(manual)alert('旧バージョンの問題データが見つかりません');db.close();return false}
-      if(manual&&!confirm(`旧バージョンの ${old.length}ピリオドを取り込みます。今の問題データは置き換わります。よろしいですか？`)){db.close();return false}
+      if(!Array.isArray(old)||!old.length){if(manual)note('旧バージョンの問題データが見つかりません');db.close();return false}
+      if(manual&&!(await ask(`旧バージョンの ${old.length}ピリオドを取り込みます。今の問題データは置き換わります。よろしいですか？`,{danger:true}))){db.close();return false}
       const ov=(o,k)=>o&&o[k]&&o[k].val||'';
       periods=normPeriods(old.map((op,i)=>({title:op.title||`第${i+1}ピリオド`,
         questions:(op.questions||[]).map(q=>({qType:q.qType==='image'?'image':'text',zoom:!!q.zoom,q:q.q||'',correct:String(q.correct||'1'),options:[1,2,3,4].map(k=>ov(q.options,k))})),
@@ -1268,9 +1302,9 @@ function Host(){
       await DB.set('periods',periods);
       for(const k of ['thinking','votes','correct','period_end','sort_reveal','sort_thinking']){const b=await getV('audios',k);if(b){await DB.set('aud_'+k,b);audioURL[k]=URL.createObjectURL(b)}}
       db.close();
-      if(manual){sel={p:0,q:null};renderSetup();alert('取り込みました')}
+      if(manual){sel={p:0,q:null};renderSetup();note('取り込みました')}
       return true;
-    }catch(e){if(manual)alert('取り込めませんでした：'+e.message);return false}
+    }catch(e){if(manual)note('取り込めませんでした：'+e.message);return false}
   }
 
   /* ---------- 操作（クリック・入力） ---------- */
@@ -1295,17 +1329,17 @@ function Host(){
       case 'sel':sel={p:+el.dataset.p,q:el.dataset.q===undefined?null:(el.dataset.q==='sort'?'sort':+el.dataset.q)};ordBuild=null;renderProb();$('#ed').scrollTop=0;break;
       case 'addP':periods.push(newPeriod(periods.length+1));sel={p:periods.length-1,q:null};savePeriods(true);renderProb();break;
       case 'delP':
-        if(!confirm(`「${P.title}」を削除しますか？（${P.questions.length}問）\nこの操作は元に戻せません。`))return;
+        if(!(await ask(`「${P.title}」を削除しますか？（${P.questions.length}問）\nこの操作は元に戻せません。`,{danger:true})))return;
         periods.splice(sel.p,1);renumber();sel={p:Math.max(0,Math.min(sel.p,periods.length-1)),q:null};savePeriods(true);renderProb();break;
       case 'moveP':{const j=sel.p+(+el.dataset.d);if(j<0||j>=periods.length)return;[periods[sel.p],periods[j]]=[periods[j],periods[sel.p]];renumber();sel.p=j;savePeriods(true);renderProb();break}
       case 'addQ':{const pi=+el.dataset.p;periods[pi].questions.push(newQ());sel={p:pi,q:periods[pi].questions.length-1};savePeriods(true);renderProb();const t=$('#ed textarea');if(t)t.focus();break}
-      case 'delQ':{const Q=P.questions[sel.q];if((Q.q||Q.options.some(Boolean))&&!confirm(`Q${sel.q+1}を削除しますか？`))return;P.questions.splice(sel.q,1);sel.q=P.questions.length?Math.min(sel.q,P.questions.length-1):null;savePeriods(true);renderProb();break}
+      case 'delQ':{const Q=P.questions[sel.q];if((Q.q||Q.options.some(Boolean))&&!(await ask(`Q${sel.q+1}を削除しますか？`,{danger:true})))return;P.questions.splice(sel.q,1);sel.q=P.questions.length?Math.min(sel.q,P.questions.length-1):null;savePeriods(true);renderProb();break}
       case 'upQ':case 'downQ':{const j=sel.q+(a==='upQ'?-1:1);if(j<0||j>=P.questions.length)return;[P.questions[sel.q],P.questions[j]]=[P.questions[j],P.questions[sel.q]];sel.q=j;savePeriods(true);renderProb();break}
       case 'dupQ':{const c=JSON.parse(JSON.stringify(P.questions[sel.q]));c.id='q'+uid(6);P.questions.splice(sel.q+1,0,c);sel.q++;savePeriods(true);renderProb();break}
       case 'layout':{
         const v=el.dataset.v,toImg=v==='image',wasImg=T.qType==='image';
         if(toImg!==wasImg){
-          if(T.options.some(Boolean)&&!confirm('文字と画像を切り替えると、入力済みの選択肢が消えます。よろしいですか？'))return;
+          if(T.options.some(Boolean)&&!(await ask('文字と画像を切り替えると、入力済みの選択肢が消えます。よろしいですか？')))return;
           T.options=['','','',''];T.captions=['','','',''];T.qType=toImg?'image':'text';
         }
         if(!toImg&&sel.q!=='sort')T.layout=v;
@@ -1327,29 +1361,29 @@ function Host(){
       case 'playAud':if(el.dataset.k==='bell')playBell();else playAudio(el.dataset.k,true);break;
       case 'stopAud':stopBgm();break;
       case 'delAud':await DB.del('aud_'+el.dataset.k);delete audioURL[el.dataset.k];renderAud();break;
-      case 'copyUrl':if(hostURL){navigator.clipboard?.writeText(hostURL).then(()=>alert('コピーしました'),()=>{$('#url-setup').select()})}break;
-      case 'remakePeer':if(confirm('QRを作り直しますか？\nQRコードが変わり、参加中の人は全員読み直しになります（参加者リストは残ります）。'))restartPeer(true);break;
+      case 'copyUrl':if(hostURL){navigator.clipboard?.writeText(hostURL).then(()=>note('コピーしました'),()=>{$('#url-setup').select()})}break;
+      case 'remakePeer':if((await ask('QRを作り直しますか？\nQRコードが変わり、参加中の人は全員読み直しになります（参加者リストは残ります）。')))restartPeer(true);break;
       case 'freshStart':{
-        if(!confirm('QRを新しくして、参加者と得点を全部リセットしますか？\n\n・テストで入ったスマホ・ダミーは全部消えます\n・古いQRでは入れなくなります\n・問題、音源、設定はそのまま残ります'))return;
+        if(!(await ask('QRを新しくして、参加者と得点を全部リセットしますか？\n\n・テストで入ったスマホ・ダミーは全部消えます\n・古いQRでは入れなくなります\n・問題、音源、設定はそのまま残ります',{danger:true})))return;
         stopBgm();toggleOverall(false);toggleQr(false);
         const round=G.round;G=freshGame();G.round=round+1;saveG();
         restartPeer(true);renderStatus();
         if(curView==='v-setup')renderSetup();
         if(curView==='v-entry')$('#entry-names').innerHTML='';
         break}
-      case 'saveTurn':S.turnUrl=$('#turn-url').value.trim();S.turnUser=$('#turn-user').value.trim();S.turnPass=$('#turn-pass').value.trim();saveS();restartPeer(false);alert('保存しました。QRのURLが変わるので、参加者には読み直してもらってください。');break;
+      case 'saveTurn':S.turnUrl=$('#turn-url').value.trim();S.turnUser=$('#turn-user').value.trim();S.turnPass=$('#turn-pass').value.trim();saveS();restartPeer(false);note('保存しました。QRのURLが変わるので、参加者には読み直してもらってください。');break;
       case 'addBots':{let n=Object.values(G.players).filter(p=>p.bot).length;for(let i=0;i<5;i++){const id='bot-'+uid(6);G.players[id]={name:uniqName('ダミー'+(++n),id),total:0,tc:0,tt:0,bot:true};if(inPeriod())G.ps[id]={s:0,c:0,t:0}}saveG();renderStatus();renderPlist();break}
       case 'delBots':Object.keys(G.players).forEach(id=>{if(G.players[id].bot)removePlayer(id)});saveG();renderStatus();renderPlist();break;
-      case 'delPlayer':{const id=el.dataset.id;if(!G.players[id]||!confirm(`「${G.players[id].name}」を削除しますか？`))return;removePlayer(id);saveG();sendViewTo(id);renderStatus();renderPlist();break}
+      case 'delPlayer':{const id=el.dataset.id;if(!G.players[id]||!(await ask(`「${G.players[id].name}」を削除しますか？`,{danger:true})))return;removePlayer(id);saveG();sendViewTo(id);renderStatus();renderPlist();break}
       case 'export':doExport(false);break;
       case 'exportAll':doExport(true);break;
       case 'import':$('#json-pick').value='';$('#json-pick').click();break;
       case 'importOld':importOld(true);break;
       case 'resetScores':
-        if(!confirm('全員の得点を0に戻しますか？（参加者は残ります）'))return;
+        if(!(await ask('全員の得点を0に戻しますか？（参加者は残ります）',{danger:true})))return;
         Object.values(G.players).forEach(p=>{p.total=0;p.tc=0;p.tt=0});Object.assign(G,{phase:'title',pi:-1,qi:-1,ps:{},answers:{},sortAns:{},res:null,champ:null,champInfo:null,yama:null,played:{}});saveG();broadcast();renderSetup();break;
       case 'resetAll':
-        if(!confirm('参加者と得点を全部リセットしますか？\n参加中のスマホは名前入力からやり直しになります。'))return;
+        if(!(await ask('参加者と得点を全部リセットしますか？\n参加中のスマホは名前入力からやり直しになります。',{danger:true})))return;
         {const round=G.round;G=freshGame();G.round=round;saveG();broadcast();renderSetup();renderStatus()}break;
     }
   });
@@ -1421,15 +1455,15 @@ function Host(){
     saveS();
   });
 
-  $('#b-start').onclick=()=>{
-    if(inPeriod()&&!confirm(`「${curP().title}」が途中です。中断したままピリオド選択に進みますか？\n（ここまでの得点は総合得点に残ります）`))return;
+  $('#b-start').onclick=async()=>{
+    if(inPeriod()&&!(await ask(`「${curP().title}」が途中です。中断したままピリオド選択に進みますか？\n（ここまでの得点は総合得点に残ります）`)))return;
     stopBgm();G.phase='psel';saveG();broadcast();showView('v-game');
   };
   $('#b-resume').onclick=()=>showView('v-game');
-  $('#b-discard').onclick=()=>{
+  $('#b-discard').onclick=async()=>{
     if(!inPeriod())return;
-    if(!confirm(`中断中の「${curP().title}」を消しますか？\n（タイトルの「再開」ボタンが消えます）`))return;
-    const resetPts=confirm('ついでに全員の得点も0に戻しますか？\n\nテストで付いた得点を消すなら［OK］\n得点を残すなら［キャンセル］\n（参加者はどちらでも残ります）');
+    if(!(await ask(`中断中の「${curP().title}」を消しますか？\n（タイトルの「再開」ボタンが消えます）`,{ok:'消す',danger:true})))return;
+    const resetPts=await ask('ついでに全員の得点も0に戻しますか？\nテストで付いた得点を消すなら「0に戻す」、残すなら「得点は残す」を押してください。\n（参加者はどちらでも残ります）',{ok:'0に戻す',cancel:'得点は残す',danger:true});
     stopBgm();
     Object.assign(G,{phase:'title',pi:-1,qi:-1,ps:{},answers:{},sortAns:{},res:null,champ:null,champInfo:null,yama:null,reveal:0});
     if(resetPts){Object.values(G.players).forEach(p=>{p.total=0;p.tc=0;p.tt=0});G.played={}}
@@ -1463,7 +1497,7 @@ function Host(){
       if(!Array.isArray(ps)){if(!(await importOld(false))){periods=samplePeriods();await DB.set('periods',periods)}}
       else periods=normPeriods(ps);
       for(const [k] of AUD){const b=await DB.get('aud_'+k);if(b)audioURL[k]=URL.createObjectURL(b)}
-    }catch(e){console.error(e);alert('保存データを読み込めませんでした：'+e.message);if(!periods.length)periods=samplePeriods()}
+    }catch(e){console.error(e);note('保存データを読み込めませんでした：'+e.message);if(!periods.length)periods=samplePeriods()}
     if(G.pi>=periods.length){G.phase='title';G.pi=-1}
     // 解答中に再読み込みした場合：時間が残っていれば続行、過ぎていれば締切
     if((G.phase==='answering'||G.phase==='sort_answering')&&Date.now()-G.qStart>G.limit*1000){G.closedAt=Date.now();G.phase=G.phase==='answering'?'closed':'sort_closed';saveG()}
