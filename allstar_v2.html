@@ -283,9 +283,15 @@ input.num{width:80px}
 #crop .cr-box{background:linear-gradient(to bottom,#0055dd,#0033aa);border:4px solid #66aaff;border-radius:22px;padding:22px 26px;color:#fff;text-align:center;box-shadow:0 12px 50px rgba(0,0,0,.6)}
 #crop h3{margin:0 0 4px;font-size:24px;color:#ffdd00}
 #crop .cr-sub{font-size:14px;margin-bottom:12px;opacity:.9}
-#crop .cr-stage{position:relative;width:min(840px,86vw,calc((100vh - 250px)*1.4));aspect-ratio:7/5;background:#111 repeating-conic-gradient(#1b1b1b 0 25%,#111 0 50%) 0 0/24px 24px;overflow:hidden;border-radius:10px;cursor:grab;touch-action:none;user-select:none}
+#crop .cr-stage{position:relative;width:min(840px,86vw,calc((100vh - 310px)*1.4));aspect-ratio:7/5;background:#111 repeating-conic-gradient(#1b1b1b 0 25%,#111 0 50%) 0 0/24px 24px;overflow:hidden;border-radius:10px;cursor:grab;touch-action:none;user-select:none}
 #crop .cr-stage:active{cursor:grabbing}
 #crop .cr-stage img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none}
+.cr-bgc{position:absolute;left:7.14%;top:10%;width:85.72%;height:80%;pointer-events:none}
+#crop .cr-bgrow{margin-top:8px;font-size:14px}
+#crop .sw{width:34px;height:34px;padding:0;min-width:0;border-radius:8px;border:3px solid #8fb4ff}
+#crop .sw.on{border-color:#ffdd00;box-shadow:0 0 0 2px #ffdd00}
+#crop .sw-pick{display:flex;align-items:center;gap:6px}
+#crop .sw-pick input{width:40px;height:32px;border:none;padding:0;background:none;cursor:pointer}
 #crop .cr-frame{position:absolute;left:7.14%;top:10%;width:85.72%;height:80%;box-shadow:0 0 0 2000px rgba(0,0,0,.6);outline:3px solid #ffdd00;pointer-events:none}
 #crop .cr-frame::before,#crop .cr-frame::after{content:'';position:absolute;inset:0;pointer-events:none}
 #crop .cr-frame::before{border-left:1px solid rgba(255,255,255,.35);border-right:1px solid rgba(255,255,255,.35);left:33.33%;right:33.33%}
@@ -677,8 +683,8 @@ function Host(){
   /* 鐘（音源タブで入れた音だけ。内蔵の音はなし） */
   function playBell(){return playAudio('bell')}
 
-  const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','',''],notes:['','','',''],origs:['','','',''],zpts:[null,null,null,null],zscale:5});
-  const newSort=()=>({on:true,q:'',time:'',qType:'text',options:['','','',''],captions:['','','',''],origs:['','','',''],order:''});
+  const newQ=()=>({id:'q'+uid(6),qType:'text',layout:'list',zoom:false,q:'',correct:'1',time:'',options:['','','',''],captions:['','','',''],notes:['','','',''],origs:['','','',''],zpts:[null,null,null,null],zscale:5,bgs:['','','','']});
+  const newSort=()=>({on:true,q:'',time:'',qType:'text',options:['','','',''],captions:['','','',''],origs:['','','',''],bgs:['','','',''],order:''});
   const newPeriod=n=>({id:'p'+uid(6),title:`第${n}ピリオド`,questions:[],sort:newSort()});
   function samplePeriods(){
     const p=newPeriod(1);
@@ -692,8 +698,8 @@ function Host(){
     return arr.map((p,i)=>{
       const q=Array.isArray(p.questions)?p.questions:[];const s=p.sort||{};
       return {id:p.id||'p'+uid(6),title:String(p.title||`第${i+1}ピリオド`),
-        questions:q.map(x=>({id:x.id||'q'+uid(6),qType:x.qType==='image'?'image':'text',layout:x.layout==='grid'?'grid':'list',zoom:!!x.zoom,q:String(x.q||''),correct:['1','2','3','4'].includes(String(x.correct))?String(x.correct):'1',time:x.time||'',options:opts(x.options),captions:opts(x.captions),notes:opts(x.notes),origs:opts(x.origs),zpts:[0,1,2,3].map(k=>{const z=(x.zpts||[])[k];return z&&isFinite(z.x)&&isFinite(z.y)?{x:Math.max(0,Math.min(100,+z.x)),y:Math.max(0,Math.min(100,+z.y))}:null}),zscale:Math.max(1.5,Math.min(12,+x.zscale||5))})),
-        sort:{on:s.on!==undefined?!!s.on:!!normOrder(s.order),q:String(s.q||''),time:s.time||'',qType:s.qType==='image'?'image':'text',options:opts(s.options),captions:opts(s.captions),origs:opts(s.origs),order:String(s.order||'')}};
+        questions:q.map(x=>({id:x.id||'q'+uid(6),qType:x.qType==='image'?'image':'text',layout:x.layout==='grid'?'grid':'list',zoom:!!x.zoom,q:String(x.q||''),correct:['1','2','3','4'].includes(String(x.correct))?String(x.correct):'1',time:x.time||'',options:opts(x.options),captions:opts(x.captions),notes:opts(x.notes),origs:opts(x.origs),zpts:[0,1,2,3].map(k=>{const z=(x.zpts||[])[k];return z&&isFinite(z.x)&&isFinite(z.y)?{x:Math.max(0,Math.min(100,+z.x)),y:Math.max(0,Math.min(100,+z.y))}:null}),zscale:Math.max(1.5,Math.min(12,+x.zscale||5)),bgs:opts(x.bgs)})),
+        sort:{on:s.on!==undefined?!!s.on:!!normOrder(s.order),q:String(s.q||''),time:s.time||'',qType:s.qType==='image'?'image':'text',options:opts(s.options),captions:opts(s.captions),origs:opts(s.origs),bgs:opts(s.bgs),order:String(s.order||'')}};
     });
   }
   const limitFor=(Q,isSort)=>Math.max(3,+Q.time||+(isSort?S.defSortTime:S.defTime)||10);
@@ -960,7 +966,7 @@ function Host(){
     for(let k=0;k<4;k++){
       const v=opt(k);let inner;
       if(lay==='img'){
-        inner=v?`<img class="oimg" src="${esc(v)}" alt="" ${o.zoom?`style="--zf:${zoomFrom((Q.zpts||[])[k],Q.zscale).tf};animation-duration:${o.zoom.dur}s;animation-delay:${o.zoom.delay}s"`:''}>`:'';
+        inner=v?`<img class="oimg" src="${esc(v)}" alt="" style="background:${esc((Q.bgs||[])[k]||'#fff')};${o.zoom?`--zf:${zoomFrom((Q.zpts||[])[k],Q.zscale).tf};animation-duration:${o.zoom.dur}s;animation-delay:${o.zoom.delay}s`:''}">`:'';
         const cap=o.blank?'':((Q.captions||[])[k]||'');
         if(cap||note(k))inner+=`<div class="ocap fit" data-fit="44,18"><span>${cap?esc(cap)+nt(k):esc(note(k))}</span></div>`;
       }else inner=`<div class="oval fit" data-fit="${lay==='grid'?'96,30':'76,28'}"><span>${esc(v)}${nt(k)}</span></div>`;
@@ -1339,24 +1345,29 @@ function Host(){
     try{
       const src=await resizeImage(file);
       if(file.type==='image/gif'){T.options[k]=src;if(T.origs)T.origs[k]='';savePeriods(true);renderProb();return} // GIFは動きを残すためそのまま
-      const out=await cropImage(src);if(!out)return;
-      T.options[k]=out;if(!T.origs)T.origs=['','','',''];T.origs[k]=src;savePeriods(true);renderProb();
+      const out=await cropImage(src,(T.bgs||[])[k]);if(!out)return;
+      T.options[k]=out.url;if(!T.origs)T.origs=['','','',''];T.origs[k]=src;if(!T.bgs)T.bgs=['','','',''];T.bgs[k]=out.bg;savePeriods(true);renderProb();
     }catch(e){note(e.message)}
   }
   /* トリミング：会場のパネルと同じ 3:2 の枠に、位置と大きさを決めて切り抜く */
   const CROP_W=1200,CROP_H=800;
-  function cropImage(src){
+  function cropImage(src,bg0){
     return new Promise(res=>{
+      let bg=bg0||'#ffffff';
       const im=new Image();
       im.onerror=()=>{note('画像を読み込めません');res(null)};
       im.onload=()=>{
         const d=document.createElement('div');d.id='crop';
         d.innerHTML=`<div class="cr-box"><h3>画像のトリミング</h3><div class="cr-sub">黄色い枠の中が会場のパネルに出ます（横3：縦2）。ドラッグで位置、スライダーかホイールで大きさを決めてください。</div>
-          <div class="cr-stage"><img src="${src}" alt=""><div class="cr-frame"></div></div>
+          <div class="cr-stage"><div class="cr-bgc"></div><img src="${src}" alt=""><div class="cr-frame"></div></div>
           <div class="cr-ctl">小<input type="range" min="0" max="1000" value="0">大<button data-c="cover">枠いっぱい</button><button data-c="contain">全体を入れる</button></div>
+          <div class="cr-ctl cr-bgrow">背景の色（透過した部分・余白）<button class="sw" data-bg="#ffffff" style="background:#fff"></button><button class="sw" data-bg="#000000" style="background:#000"></button><button class="sw" data-bg="#00008b" style="background:#00008b"></button><button class="sw" data-bg="#ffdd00" style="background:#ffdd00"></button><label class="sw-pick">その他 <input type="color" class="cr-col"></label></div>
           <div class="cr-btns"><button data-c="cancel">キャンセル</button><button class="cr-ok" data-c="ok">決定</button></div></div>`;
         document.body.appendChild(d);
-        const st=d.querySelector('.cr-stage'),img=st.querySelector('img'),fr=d.querySelector('.cr-frame'),rg=d.querySelector('input[type=range]');
+        const st=d.querySelector('.cr-stage'),img=st.querySelector('img'),fr=d.querySelector('.cr-frame'),rg=d.querySelector('input[type=range]'),bgc=d.querySelector('.cr-bgc'),col=d.querySelector('.cr-col');
+        const setBg=c=>{bg=c;bgc.style.background=c;col.value=c;d.querySelectorAll('.sw').forEach(b=>b.classList.toggle('on',b.dataset.bg===c))};
+        setBg(bg);col.oninput=()=>setBg(col.value);
+        d.querySelectorAll('.sw').forEach(b=>b.onclick=()=>setBg(b.dataset.bg));
         img.width=im.naturalWidth;img.height=im.naturalHeight;
         let F,sMin,sMax,sCover,sc,x,y; // F=枠(ステージ座標) x,y=画像左上(枠基準)
         const measure=()=>{const a=st.getBoundingClientRect(),b=fr.getBoundingClientRect();F={l:b.left-a.left,t:b.top-a.top,w:b.width,h:b.height}};
@@ -1379,13 +1390,13 @@ function Host(){
         const done=v=>{removeEventListener('keydown',key,true);d.remove();res(v)};
         const ok=()=>{
           const cv=document.createElement('canvas');cv.width=CROP_W;cv.height=CROP_H;const g=cv.getContext('2d');
-          const k=CROP_W/F.w;g.fillStyle='#000';g.fillRect(0,0,CROP_W,CROP_H);
+          const k=CROP_W/F.w;g.fillStyle=bg;g.fillRect(0,0,CROP_W,CROP_H);
           g.imageSmoothingQuality='high';g.drawImage(im,x*k,y*k,im.naturalWidth*sc*k,im.naturalHeight*sc*k);
-          done(cv.toDataURL('image/jpeg',0.9));
+          done({url:cv.toDataURL('image/jpeg',0.9),bg});
         };
         const key=e=>{e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();done(null)}else if(e.key==='Enter'){e.preventDefault();ok()}};
         addEventListener('keydown',key,true);
-        d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c==='ok')ok();else if(c==='cancel')done(null);else if(c==='cover')center(sCover);else if(c==='contain')center(sMin)});
+        d.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c==='ok')ok();else if(c==='cancel')done(null);else if(c==='cover')center(sCover);else if(c==='contain')center(sMin)});
       };
       im.src=src;
     });
@@ -1562,7 +1573,7 @@ function Host(){
       case 'pickImg':pickK=+el.dataset.k;$('#img-pick').value='';$('#img-pick').click();break;
       case 'zoomPt':{const k=+el.dataset.k;if(!T.options[k])return;const r=await pickZoom(T,k);if(r){if(!T.zpts)T.zpts=[null,null,null,null];T.zpts[k]=r.pt;T.zscale=r.s;savePeriods(true);renderProb()}break}
       case 'zoomPlay':{const v=el.dataset.v;playZoomPreview(v==='fast'?3:v==='real'?limitFor(T,false):(+v||10));break}
-      case 'cropImg':{const k=+el.dataset.k;const src=(T.origs||[])[k]||T.options[k];if(!src)return;const out=await cropImage(src);if(out){T.options[k]=out;if(!T.origs)T.origs=['','','',''];T.origs[k]=src;savePeriods(true);renderProb()}break}
+      case 'cropImg':{const k=+el.dataset.k;const src=(T.origs||[])[k]||T.options[k];if(!src)return;const out=await cropImage(src,(T.bgs||[])[k]);if(out){T.options[k]=out.url;if(!T.origs)T.origs=['','','',''];T.origs[k]=src;if(!T.bgs)T.bgs=['','','',''];T.bgs[k]=out.bg;savePeriods(true);renderProb()}break}
       case 'clrImg':if(T.origs)T.origs[+el.dataset.k]='';T.options[+el.dataset.k]='';savePeriods(true);renderProb();break;
       case 'sortOn':P.sort.on=el.dataset.v==='1';savePeriods(true);renderProb();break;
       case 'ordPick':{let cur=ordBuild!=null?ordBuild:(normOrder(P.sort.order)||'');const k=el.dataset.k;if(cur.length>=4)cur='';if(!cur.includes(k))cur+=k;ordBuild=cur;if(cur.length===4){P.sort.order=cur;ordBuild=null;savePeriods(true)}renderProb();break}
