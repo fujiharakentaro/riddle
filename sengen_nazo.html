@@ -253,8 +253,8 @@ table.res td.num{font-variant-numeric:tabular-nums;font-weight:900;font-size:1.2
 <!-- エディタ -->
 <section id="editor" class="wrap" hidden>
   <div class="topbar">
-    <h1>謎を作る</h1>
-    <div class="row"><button id="edToHost" class="primary">ゲームを開く</button><button id="edHome">トップへ</button></div>
+    <h1>謎の設定</h1>
+    <div class="row"><button id="edHome" class="primary">タイトルにもどる</button></div>
   </div>
   <div class="ed">
     <div class="stack">
@@ -332,9 +332,8 @@ table.res td.num{font-variant-numeric:tabular-nums;font-weight:900;font-size:1.2
       <button id="copyUrl">参加URLをコピー</button>
       <button id="hRulesBtn">ルール</button>
       <button id="hSetupBtn">出題の準備</button>
-      <button id="hostToEdit">謎を作る</button>
+      <button id="hostToEdit">謎の設定</button>
       <button id="hFull" title="全画面（F）">全画面</button>
-      <button id="hostHome">トップへ</button>
     </div>
   </div>
   <div class="st-main" id="hMain"></div>
@@ -849,9 +848,8 @@ function initEditorEvents(){
       edSave(); edRenderAll();
     }catch(err){ $('pWarn').hidden=false; $('pWarn').textContent='読み込めませんでした：'+err.message; }
   };
-  $('edHome').onclick=()=>{location.hash='';route();};
-  $('edToHost').onclick=()=>{location.hash='host';route();};
-}
+  $('edHome').onclick=()=>{location.hash='';};
+  }
 
 // =====================================================
 // 司会
@@ -1028,8 +1026,9 @@ function hRender(){
         <div class="st-chips" id="hChips"></div></div>
       <div class="st-qrcard"><div class="qr" id="hQr"></div><div class="cap">スマホで読み取って参加</div><div class="cnt">参加者 <b id="hCount">0</b> 人</div></div></div>`;
     drawQR($('hQr'),360); hRenderPlayers();
-    bar.innerHTML=`<button id="hRulesGo">ルール説明</button><button id="hSetupGo">出題の準備（${n}問）</button><button id="hStart" class="go" ${n?'':'disabled'}>ゲーム開始</button>${n?'':'<span class="note">「出題の準備」で出す謎を選んでください</span>'}`;
+    bar.innerHTML=`<button id="hEditGo">謎の設定</button><button id="hSetupGo">出題の準備（${n}問）</button><button id="hRulesGo">ルール説明</button><button id="hStart" class="go" ${n?'':'disabled'}>ゲーム開始</button>${n?'':'<span class="note">「出題の準備」で出す謎を選んでください</span>'}`;
     $('hRulesGo').onclick=()=>{H.rulesOn=true;hRender();};
+    $('hEditGo').onclick=()=>{location.hash='edit';};
     $('hSetupGo').onclick=openSetup;
     $('hStart').onclick=()=>{ H.queue=H.queue.filter(id=>H.lib.puzzles.some(p=>p.id===id&&p.svg)); if(!H.queue.length) return; H.started=true; H.history=[]; startRound(0); };
     if(H.resume){
@@ -1230,7 +1229,7 @@ function route(){
   const q=new URLSearchParams(location.search); const host=q.get('host');
   if(host){ if(!P.peer) startPlayer(host); return; }
   const h=location.hash.replace('#','');
-  if(h==='edit') openEditor(); else if(h==='host') openHost(); else show('home');
+  if(h==='edit') openEditor(); else openHost();
 }
 $('goEdit').onclick=()=>{location.hash='edit';};
 $('goHost').onclick=()=>{location.hash='host';};
@@ -1240,7 +1239,6 @@ $('hSetupBtn').onclick=()=>{ if(H.phase!=='lobby'){ alert('出題の準備は、
 const toggleFull=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); };
 $('hFull').onclick=toggleFull;
 document.addEventListener('keydown',e=>{ if($('host').hidden||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')) return; if(e.key==='f'||e.key==='F') toggleFull(); });
-$('hostHome').onclick=()=>{location.hash='';};
 $('copyUrl').onclick=()=>{ if(!H.peerId) return; const u=joinUrl(); (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{$('copyUrl').textContent='コピーしました';setTimeout(()=>$('copyUrl').textContent='参加用URLをコピー',1500);}).catch(()=>{alert(u);}); };
 window.addEventListener('hashchange',route);
 initEditorEvents();
