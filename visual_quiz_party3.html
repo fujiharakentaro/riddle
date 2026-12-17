@@ -108,6 +108,7 @@
         .speed-bar.collapsed label, .speed-bar.collapsed #btn-speed-save { display: none; }
         #answer-banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70; display: none; background: linear-gradient(135deg, #feca57, #ff9f43); color: #2d3436; font-size: 36px; font-weight: 900; padding: 6px 40px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.7); white-space: nowrap; animation: fadeIn 0.3s ease; }
         #sub-badge { position: absolute; top: 22px; right: 24px; z-index: 65; font-size: 20px; font-weight: 900; color: #fff; background: rgba(255,255,255,0.1); border: 1px solid #555; padding: 6px 16px; border-radius: 30px; }
+        #timeup { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-5deg); z-index: 66; font-size: 150px; font-weight: 900; color: #fff; background: #d63031; padding: 10px 60px; border-radius: 30px; border: 6px solid #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.8); pointer-events: none; }
         #sub-badge b { color: var(--text-highlight); font-size: 26px; }
         .stage-cv { display: block; }
 
@@ -147,13 +148,8 @@
         .row.top1 { background: rgba(254, 202, 87, 0.15); }
         .foot { font-size: 15px; color: var(--text-muted); margin-top: 8px; }
 
-        /* ---- 種目：回転パネル（パーティ2） ---- */
-        .pn-wrap { display: flex; flex-wrap: wrap; justify-content: center; perspective: 1400px; }
-        .pn-panel { position: relative; transform-style: preserve-3d; }
-        .pn-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: linear-gradient(160deg, #ffffff, #e4e8ee); color: #1e272e; border-radius: 10%; border: 4px solid #636e72; font-weight: 900; font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif; line-height: 1; box-shadow: 0 6px 16px rgba(0,0,0,0.6); }
-        .pn-back { transform: rotateY(180deg); }
-        .pn-wrap.blinded .pn-face { color: transparent; }
-        .pn-panel.stopped .pn-face { border-color: #ffa502; box-shadow: 0 0 22px rgba(255,165,2,0.7); }
+        /* ---- 種目：一斉筆順（パーティ2） ---- */
+        .st-svg { display: block; }
 
         /* ---- 種目：モザイク（パーティ1） ---- */
         .mosaic-viewport { background: #000; border-radius: 12px; box-shadow: 0 15px 40px rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; border: 4px solid #333; }
@@ -181,6 +177,8 @@
         .cin { width: 100%; font-size: 24px; font-weight: bold; margin-top: 12px; }
         .cbtn { width: 100%; font-size: 22px; padding: 14px; margin-top: 12px; }
         .cans { font-size: 30px; font-weight: 900; text-align: center; word-break: break-all; margin-top: 6px; color: var(--text-highlight); }
+        .ctimer { font-size: 54px; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; margin-top: 8px; color: #fff; }
+        .ctimer.low { color: #ff6b6b; }
         .cres { font-size: 54px; font-weight: 900; text-align: center; }
         .cres.o { color: #ff6b6b; } .cres.x { color: #74b9ff; }
         .ckv { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; border-bottom: 1px dashed #34495e; padding: 8px 2px; }
@@ -198,10 +196,7 @@ const DOTFONT={"16": {"chars": "　、。，．・：；？！゛゜´｀¨＾�
 // 調整用の定数
 // ==========================================
 const CONFIG = {
-    panelSpinMin: 60,      // 回転パネル：いちばん遅いパネルの回転の速さ（度/秒）
-    panelSpinMax: 180,     // 回転パネル：いちばん速いパネルの回転の速さ（度/秒）
-    panelStopSec: 0.6,     // 回転パネル：止まるときに正しい面へ戻るまでの秒数
-    panelMaxPerRow: 10,    // 回転パネル：1行に並べるパネルの最大数
+    strokeDotRadius: 2.0,  // 一斉筆順：点の半径（1文字=109）
     rouletteTitle: ['VISUAL QUIZ', 'DECISION CONTEST'],
     rouletteSpinSec: 11, rouletteAccelSec: 1.5, rouletteRows: 55,
     thinRes: 360,          // 極太から細く：1文字の内部解像度（px）
@@ -250,7 +245,7 @@ const GAMES = {
         ],
         params: [
             { k: 'r0', label: '最初の太さ（字の大きさに対する%）', short: '最初の太さ(%)', def: 12, min: 1, max: 40, step: 0.5 },
-            { k: 'sec', label: '細くなりきるまでの秒数', short: '秒数', def: 20, min: 1, step: 1 },
+            { k: 'sec', label: '細くなりきるまでの秒数', short: '秒数', def: 50, min: 1, step: 1 },
         ],
         answer: q => q.text, label: q => q.text,
     },
@@ -262,7 +257,7 @@ const GAMES = {
             { k: 'img', label: '画像ファイル', type: 'image' },
             ALT,
         ],
-        params: [{ k: 'speed', label: '速さ（1＝前作と同じ。約13秒で全部見える）', short: '速さ', def: 1, min: 0.1, step: 0.1 }],
+        params: [{ k: 'sec', label: '全部見えるまでの秒数（速い→遅い→速いの変化は前作のまま）', short: '全部見える(秒)', def: 55, min: 3, step: 1 }],
         answer: q => q.answer, label: q => q.answer,
     },
     dice: {
@@ -275,20 +270,13 @@ const GAMES = {
         params: [{ k: 'speed', label: '回転スピード（前作の初期値130）', short: '回転', def: 130, min: 0, max: 300, step: 10 }],
         answer: q => q.text, label: q => q.text,
     },
-    slot: {
-        rule: 'パネルに問題文が1文字ずつ書かれていますが、どのパネルもクルクル回っていて、裏にはニセの文字が書かれています。\n正しい問題文を見極めて答えてください！\n時間がたつと、パネルが1枚ずつ正しい面で止まっていきます。',
-        name: '回転パネルクイズ', icon: '🔄', c1: '#feca57', c2: '#ff9f43',
-        fields: [
-            { k: 'text', label: '問題文（ひらがな。1文字ずつパネルになる）', ph: '例: にほんでいちばんたかいやまは？' },
-            { k: 'answer', label: '答え', ph: '例: ふじさん' },
-            { k: 'dummy', label: '裏のダミー文字（問題文と同じ文字数。空欄なら自動で作る）', ph: '空欄でOK', optional: true },
-            ALT,
-        ],
-        params: [
-            { k: 'startSec', label: '1枚目が止まるまでの秒数', short: '最初の停止(秒)', def: 10, min: 0, step: 0.5 },
-            { k: 'intervalSec', label: 'そのあと何秒ごとに1枚ずつ止まるか', short: '間隔(秒)', def: 4, min: 0.5, step: 0.5 },
-        ],
-        answer: q => q.answer, label: q => `${q.text} → ${q.answer}`,
+    stroke: {
+        rule: '熟語のすべての画が、同時に書かれます。\n線は残らず、筆の「点」の動きだけが見えます。\n書かれている熟語を当ててください！',
+        name: '一斉筆順', icon: '✍️', c1: '#a29bfe', c2: '#6c5ce7', replayNote: true,
+        fields: [{ k: 'text', label: '熟語（答え）', ph: '例: 漢字' }, ALT],
+        params: [{ k: 'sec', label: '全部の画を書き終わるまでの秒数（書き終わったら Space で「もう一度」）', short: '書き終わり(秒)', def: 4, min: 0.2, step: 0.1 }],
+        answer: q => q.text, label: q => q.text,
+        note: '保存するときに KanjiVG から筆順データを取得します（インターネット接続が必要）。取得したデータは問題と一緒に保存されるので、本番はオフラインでも動きます。',
     },
 };
 const SYSTEMS = Object.keys(GAMES);
@@ -378,6 +366,7 @@ const HOST_ID = new URLSearchParams(location.search).get('host');
         <button class="btn-back" id="btn-game-back" onclick="App.nav.backFromGame()">◀ ボード</button>
         <div class="game-title" id="game-title"></div>
         <div id="sub-badge" class="hidden"></div>
+        <div id="timeup" class="hidden">TIME UP!</div>
         <div id="answer-banner"></div>
         <div id="stage"></div>
         <div id="game-cover">STANDBY...</div>
@@ -591,7 +580,7 @@ function fitEl(el, w, h, ratio = 0.94) {
 // ==========================================
 const App = {
     data: Object.fromEntries(SYSTEMS.map(s => [s, []])),
-    S: Object.assign({ points: '5,4,3,2,1', rest: 1, baseURL: CONFIG.baseURL }, load(KEY_SET, {})),
+    S: Object.assign({ points: '5,4,3,2,1', rest: 1, limit: 60, baseURL: CONFIG.baseURL }, load(KEY_SET, {})),
 
     load() {
         const saved = load(KEY_DATA, null);
@@ -625,7 +614,7 @@ const App = {
             this.switch('screen-game'); App.play.open(sys, idx);
         },
         backFromGame() {
-            if (Score.cur && Score.cur.open && Object.keys(Score.cur.subs).length && !confirm('解答を受け付け中です。この問題をやめて戻りますか？（送信された解答は消えます）')) return;
+            if (Score.cur && Object.keys(Score.cur.subs).length && !confirm('解答を受け付け中です。この問題をやめて戻りますか？（送信された解答は消えます）')) return;
             Score.cancel();
             if (this.from === 'roulette') this.toRoulette(); else this.toBoard();
         },
@@ -637,7 +626,7 @@ const App = {
             $('rule-head').innerText = `${g.icon} ${g.name}`;
             $('rule-head').style.background = `linear-gradient(135deg, ${g.c1}, ${g.c2})`;
             $('rule-text').innerText = g.rule;
-            $('rule-score').innerText = `📱 答えはスマホから送信（1問1回）\n正解者の中で早い順に ${Score.pts().join('・')}点、それ以降は${App.S.rest}点`;
+            $('rule-score').innerText = `⏱ 制限時間 ${App.play.limit()}秒　📱 答えはスマホから送信（1問1回）\n正解者の中で早い順に ${Score.pts().join('・')}点、それ以降は${App.S.rest}点`;
             this.switch('screen-rule');
         },
         ruleToGame() { if (this.rulePick) this.toGame(this.rulePick.sys, this.rulePick.idx, this.rulePick.from); },
@@ -821,10 +810,12 @@ const App = {
                 const bad = q.text.split(' ').filter(w => ![4, 6, 8, 12, 20].includes([...w].length));
                 if (bad.length) return alert(`サイコロの面の数（4・6・8・12・20文字）になっていない言葉があります：${bad.join(' ')}`);
             }
-            if (sys === 'slot') {
-                const n = [...q.text].length;
-                if (q.dummy && [...q.dummy].length !== n) return alert(`ダミー文字は問題文と同じ ${n} 文字にしてください（空欄なら自動で作ります）`);
-                if (!q.dummy) q.dummy = App.utils.makeDummy(q.text);
+            if (sys === 'stroke' && !(old && old.text === q.text && old.strokes)) {
+                const btn = $('btn-save-stroke'); const label = btn.innerText;
+                btn.innerText = '筆順データを取得中…'; btn.disabled = true;
+                try { q.strokes = await App.utils.fetchStrokes(q.text); }
+                catch (e) { alert(e.message); return; }
+                finally { btn.innerText = label; btn.disabled = false; }
             }
             if (sys === 'mosaic') {
                 const file = $('f-mosaic-img').files[0];
@@ -855,6 +846,7 @@ const App = {
             const P = Score.G.players;
             box.innerHTML = `
                 <div class="form-box">
+                    <div class="form-row"><label>制限時間（秒）</label><input type="number" id="s-limit" value="${App.S.limit}" min="5" step="1" style="width:140px;"></div>
                     <div class="form-row"><label>正解者の中で早い順の点数（「,」区切り）</label><input type="text" id="s-points" value="${esc(App.S.points)}"></div>
                     <div class="form-row"><label>それ以降の正解者の点数</label><input type="number" id="s-rest" value="${App.S.rest}" min="0" step="1" style="width:140px;"></div>
                     <div class="form-row"><label>スマホが繋ぐページ（このファイルを直接開いたときに使う）</label><input type="text" id="s-base" value="${esc(App.S.baseURL)}"></div>
@@ -875,6 +867,7 @@ const App = {
         saveNet() {
             App.S.points = $('s-points').value.replace(/[^\d,]/g, '') || '5,4,3,2,1';
             App.S.rest = Math.max(0, parseInt($('s-rest').value) || 0);
+            App.S.limit = Math.max(5, parseInt($('s-limit').value) || 60);
             const nb = $('s-base').value.trim(); const ch = nb !== App.S.baseURL; App.S.baseURL = nb;
             App.saveS(); if (ch) Net.refreshURL();
             this.renderNet(); alert('保存しました');
@@ -890,7 +883,7 @@ const App = {
     // ▶ 出題（全種目共通の操作）
     // ==========================================
     play: {
-        sys: null, idx: -1, q: null, mod: null, state: 'idle', raf: null, last: 0, tAcc: 0, tRun: 0,
+        sys: null, idx: -1, q: null, mod: null, state: 'idle', raf: null, last: 0, tAcc: 0, tRun: 0, clock: false,
         open(sys, idx) {
             this.sys = sys; this.idx = idx; this.q = App.data[sys][idx];
             this.mod = Modules[sys];
@@ -899,13 +892,18 @@ const App = {
             this.reset();
         },
         // 出題を始めてからの時間（一時停止中は止まる）＝送信タイム
-        elapsed() { return this.tAcc + (this.state === 'playing' ? (performance.now() - this.tRun) / 1000 : 0); },
+        elapsed() { return this.tAcc + (this.clock ? (performance.now() - this.tRun) / 1000 : 0); },
+        limit() { return Math.max(5, +App.S.limit || 60); },
+        remain() { return Math.max(0, this.limit() - this.elapsed()); },
+        clockOn() { if (!this.clock) { this.clock = true; this.tRun = performance.now(); } },
+        clockOff() { if (this.clock) { this.tAcc = this.elapsed(); this.clock = false; } },
         reset(ask) {
             if (ask && Score.cur && Object.keys(Score.cur.subs).length && !confirm('最初に戻すと、この問題で送信された解答は消えます。よいですか？')) return;
             this.stop();
             Score.cancel();
-            this.tAcc = 0;
+            this.tAcc = 0; this.clock = false;
             $('answer-banner').style.display = 'none';
+            $('timeup').classList.add('hidden');
             $('btn-result').classList.add('hidden');
             const cover = $('game-cover');
             cover.style.display = GAMES[this.sys].standby ? 'flex' : 'none';
@@ -920,21 +918,28 @@ const App = {
             if (this.state === 'idle') {
                 cover.style.display = 'none';
                 if (this.mod.onStart) this.mod.onStart(this.q);
+                this.clockOn();
                 Score.open(this.sys, this.idx, this.q);
                 this.resume();
             } else if (this.state === 'playing') {
-                this.tAcc = this.elapsed();
+                this.clockOff();
                 this.state = 'paused';
                 cancelAnimationFrame(this.raf);
                 cover.style.display = 'flex'; cover.innerText = 'PAUSE';
                 this.setBtn('▶ 再開 (Space)', 'linear-gradient(135deg, #e17055, #d63031)');
+                Net.broadcast();
             } else if (this.state === 'paused') {
                 cover.style.display = 'none';
+                this.clockOn();
+                this.resume();
+                Net.broadcast();
+            } else if (this.state === 'done' && this.mod.replay && this.clock) {   // 一斉筆順の「もう一度」
+                this.mod.restart(this.q);
                 this.resume();
             }
         },
         resume() {
-            this.state = 'playing'; this.tRun = performance.now();
+            this.state = 'playing';
             this.setBtn('❚❚ 一時停止 (Space)', 'linear-gradient(135deg, #00b894, #00897b)');
             this.last = performance.now();
             this.raf = requestAnimationFrame(t => this.loop(t));
@@ -946,19 +951,33 @@ const App = {
             if (this.mod.update(dt, this.q)) { this.finish(); return; }
             this.raf = requestAnimationFrame(t => this.loop(t));
         },
-        // 動きが最後まで行った（解答はまだ受け付ける）
+        // 動きが最後まで行った（制限時間までは解答を受け付ける）
         finish() {
-            this.tAcc = this.elapsed();
             this.state = 'done';
             cancelAnimationFrame(this.raf);
-            this.setBtn('完了（解答受付中）', '#555');
+            if (this.mod.replay) this.setBtn('🔁 もう一度 (Space)', 'linear-gradient(135deg, #0984e3, #00cec9)');
+            else this.setBtn('解答受付中…', '#555');
+        },
+        // 100ミリ秒ごと：制限時間のチェックと残り秒数の表示
+        tick() {
+            if (this.clock && this.elapsed() >= this.limit()) this.timeUp();
+            if (Score.cur) Score.badge();
+        },
+        timeUp() {
+            this.tAcc = this.limit(); this.clock = false;
+            this.state = 'timeup'; cancelAnimationFrame(this.raf);
+            $('game-cover').style.display = 'none';
+            this.setBtn('TIME UP', '#555');
+            $('timeup').classList.remove('hidden');
+            Score.lock();
         },
         reveal() {
             if (!this.mod) return;
             $('game-cover').style.display = 'none';
-            if (this.state === 'playing') this.tAcc = this.elapsed();
-            this.state = 'done'; cancelAnimationFrame(this.raf);
+            this.clockOff();
+            this.state = 'revealed'; cancelAnimationFrame(this.raf);
             this.setBtn('完了', '#555');
+            $('timeup').classList.add('hidden');
             this.mod.reveal(this.q);
             const b = $('answer-banner');
             b.innerText = `正解：${GAMES[this.sys].answer(this.q)}`;
@@ -967,7 +986,7 @@ const App = {
             if (Score.last) $('btn-result').classList.remove('hidden');
         },
         stop() {
-            this.state = 'idle';
+            this.state = 'idle'; this.clock = false;
             cancelAnimationFrame(this.raf);
             if (this.mod && this.mod.teardown) this.mod.teardown();
         },
@@ -995,9 +1014,28 @@ const App = {
     },
 
     utils: {
-        makeDummy(text) {
-            const HIRA = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ';
-            return [...text].map(c => { let d; do { d = HIRA[Math.floor(Math.random() * HIRA.length)]; } while (d === c); return d; }).join('');
+        async fetchStrokes(text) {
+            const out = [];
+            for (const ch of [...text]) {
+                const hex = ch.codePointAt(0).toString(16).padStart(5, '0');
+                const urls = [
+                    `https://cdn.jsdelivr.net/gh/KanjiVG/kanjivg@master/kanji/${hex}.svg`,
+                    `https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/${hex}.svg`,
+                ];
+                let svg = null;
+                for (const url of urls) {
+                    try { const r = await fetch(url); if (r.ok) { svg = await r.text(); break; } } catch (e) { /* 次のURLへ */ }
+                }
+                if (!svg) throw new Error(`「${ch}」の筆順データを取得できませんでした。\nインターネット接続を確認するか、別の文字にしてください。`);
+                const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+                const paths = [...doc.querySelectorAll('path')]
+                    .filter(p => /-s\d+$/.test(p.getAttribute('id') || ''))
+                    .sort((a, b) => parseInt(a.getAttribute('id').match(/-s(\d+)$/)[1]) - parseInt(b.getAttribute('id').match(/-s(\d+)$/)[1]))
+                    .map(p => p.getAttribute('d'));
+                if (!paths.length) throw new Error(`「${ch}」の筆順データが空でした。`);
+                out.push(paths);
+            }
+            return out;
         },
         readImage(file, max = 900) {
             return new Promise((resolve, reject) => {
@@ -1068,7 +1106,7 @@ const Modules = {
             this.img.src = q.img;
         },
         update(dt, q) {
-            const sp = +q.speed || 1;
+            const sp = 13.35 / (+q.sec || (q.speed ? 13.35 / q.speed : 55));   // 前作は約13.35秒で全部見える
             this.acc += dt * sp;
             const mul = this.acc < 2 ? 2 : this.acc > 11 ? 2 : 0.7;   // 速い→遅い→速い（前作のまま）
             this.progress = Math.min(1, this.progress + dt * sp / 15 * mul);
@@ -1180,76 +1218,49 @@ const Modules = {
         },
     },
 
-    // ---------- 回転パネルクイズ（パーティ2） ----------
-    slot: {
+    // ---------- 一斉筆順（パーティ2） ----------
+    stroke: {
+        replay: true,
         setup(q, st) {
-            const chars = [...q.text];
-            const dummy = [...(q.dummy && [...q.dummy].length === chars.length ? q.dummy : App.utils.makeDummy(q.text))];
-            const n = chars.length, perRow = Math.min(n, CONFIG.panelMaxPerRow), rows = Math.ceil(n / perRow);
-            const { w, h } = App.utils.stageSize();
-            const gap = 14;
-            const size = Math.floor(Math.max(40, Math.min(170, (w * 0.94) / perRow - gap, (h * 0.92) / rows - gap)));
-            st.innerHTML = `<div class="pn-wrap blinded" style="gap:${gap}px; max-width:${(size + gap) * perRow}px;">${chars.map((c, i) =>
-                `<div class="pn-panel" style="width:${size}px; height:${size}px;"><div class="pn-face" style="font-size:${Math.floor(size * 0.72)}px;">${esc(c)}</div><div class="pn-face pn-back" style="font-size:${Math.floor(size * 0.72)}px;">${esc(dummy[i])}</div></div>`
-            ).join('')}</div>`;
-            this.wrap = st.querySelector('.pn-wrap');
-            this.panels = [...st.querySelectorAll('.pn-panel')].map(el => {
-                const speed = CONFIG.panelSpinMin + Math.random() * (CONFIG.panelSpinMax - CONFIG.panelSpinMin);
-                return { el, angle: Math.random() * 360, omega: speed * (Math.random() < 0.5 ? 1 : -1), stop: null };
+            const strokes = q.strokes || [];
+            const n = Math.max(1, strokes.length), { w, h } = App.utils.stageSize();
+            const size = Math.floor(Math.min((w * 0.92) / n, h * 0.95));
+            const ns = 'http://www.w3.org/2000/svg';
+            let html = `<svg class="st-svg" xmlns="${ns}" viewBox="0 0 ${109 * n} 109" width="${size * n}" height="${size}">`;
+            strokes.forEach((paths, i) => {
+                html += `<g transform="translate(${109 * i},0)"><rect x="2" y="2" width="105" height="105" rx="4" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>`;
+                paths.forEach(d => html += `<path class="st-path" d="${esc(d)}" fill="none" stroke="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+                html += `</g>`;
             });
-            this.order = this.spreadOrder(this.panels.length);
-            this.t = 0; this.stoppedCount = 0;
-            this.panels.forEach(p => { p.angle = 0; this.draw(p); });
+            html += `</svg>`;
+            st.innerHTML = html;
+            const svg = st.querySelector('svg');
+            this.items = [...svg.querySelectorAll('.st-path')].map(path => {
+                const dot = document.createElementNS(ns, 'circle');
+                dot.setAttribute('r', CONFIG.strokeDotRadius);
+                dot.setAttribute('fill', '#fff');
+                dot.style.filter = 'drop-shadow(0 0 2px #66fcf1)';
+                path.parentNode.appendChild(dot);
+                return { path, dot, len: path.getTotalLength() };
+            });
+            this.p = 0;
+            this.draw();
         },
-        onStart() {
-            this.wrap.classList.remove('blinded');
-            this.panels.forEach(p => p.angle = Math.random() * 360);
+        draw() {
+            this.items.forEach(it => {   // 長い画は速く、短い画はゆっくり。全部同時に書き終わり、点は終点に残る
+                const pt = it.path.getPointAtLength(it.len * this.p);
+                it.dot.setAttribute('cx', pt.x); it.dot.setAttribute('cy', pt.y);
+            });
         },
-        draw(p) { p.el.style.transform = `rotateY(${p.angle}deg)`; },
-        spreadOrder(n) {
-            const order = [], left = [...Array(n).keys()];
-            while (left.length) {
-                let pick;
-                if (!order.length) pick = left[Math.floor(Math.random() * left.length)];
-                else {
-                    const gap = i => Math.min(...order.map(j => Math.abs(i - j)));
-                    const best = Math.max(...left.map(gap));
-                    const cands = left.filter(i => gap(i) >= Math.max(1, Math.ceil(best * 0.6)));
-                    pick = cands[Math.floor(Math.random() * cands.length)];
-                }
-                order.push(pick); left.splice(left.indexOf(pick), 1);
-            }
-            return order;
-        },
-        stopPanel(p) {
-            const dir = Math.sign(p.omega);
-            let target = dir > 0 ? Math.ceil(p.angle / 360) * 360 : Math.floor(p.angle / 360) * 360;
-            if (Math.abs(target - p.angle) < 90) target += 360 * dir;
-            p.stop = { from: p.angle, to: target, t: 0 };
-            p.el.classList.add('stopped');
-        },
+        restart() { this.p = 0; this.draw(); },   // 「もう一度」：時間はそのまま、もう一度書く
         update(dt, q) {
-            this.t += dt;
-            while (this.stoppedCount < this.panels.length && this.t >= (q.startSec ?? 10) + this.stoppedCount * (q.intervalSec ?? 4)) {
-                this.stopPanel(this.panels[this.order[this.stoppedCount]]);
-                this.stoppedCount++;
-            }
-            let moving = false;
-            this.panels.forEach(p => {
-                if (!p.stop) { p.angle += p.omega * dt; moving = true; }
-                else if (p.stop.t < 1) {
-                    p.stop.t = Math.min(1, p.stop.t + dt / CONFIG.panelStopSec);
-                    const e = 1 - Math.pow(1 - p.stop.t, 3);
-                    p.angle = p.stop.from + (p.stop.to - p.stop.from) * e;
-                    moving = true;
-                }
-                this.draw(p);
-            });
-            return !moving;
+            this.p = Math.min(1, this.p + dt / (q.sec || 4));
+            this.draw();
+            return this.p >= 1;
         },
         reveal() {
-            this.wrap.classList.remove('blinded');
-            this.panels.forEach(p => { p.stop = { t: 1 }; p.angle = 0; p.el.classList.add('stopped'); this.draw(p); });
+            this.p = 1; this.draw();
+            this.items.forEach(it => it.path.setAttribute('stroke', '#fff'));
         },
     },
 };
@@ -1268,16 +1279,17 @@ const Score = {
         this.cur = { key: `${sys}:${idx}`, id: uid(6), sys, idx, title: `${GAMES[sys].icon} ${GAMES[sys].name}　Q${idx + 1}`, answer: GAMES[sys].answer(q), acc: acceptedOf(sys, q), open: true, subs: {} };
         this.badge(); Net.broadcast();
     },
-    cancel() { if (this.cur && this.cur.open) { this.cur = null; this.badge(); Net.broadcast(); } },
+    cancel() { if (this.cur) { this.cur = null; this.badge(); Net.broadcast(); } },
+    lock() { const r = this.cur; if (!r || !r.open) return; r.open = false; this.badge(); Net.broadcast(); },
     close() {
-        const r = this.cur; if (!r || !r.open) return;
+        const r = this.cur; if (!r) return;
         r.open = false;
         this.G.rounds = this.G.rounds.filter(x => x.key !== r.key); this.G.rounds.push(r);   // 同じ問題をもう一度出したら新しい方で置き換え
         this.last = r; this.cur = null; this.save(); this.badge(); Net.broadcast();
         App.renderBoard();
     },
     submit(pid, ans) {
-        const r = this.cur; if (!r || !r.open || r.subs[pid]) return;
+        const r = this.cur; if (!r || !r.open || r.subs[pid] || App.play.elapsed() > App.play.limit() + 0.3) return;
         r.subs[pid] = { ans: String(ans || '').slice(0, 40), t: Math.round(App.play.elapsed() * 100) / 100 };
         this.badge();
     },
@@ -1302,7 +1314,7 @@ const Score = {
         const b = $('sub-badge'), r = this.cur;
         if (!r) { b.classList.add('hidden'); return; }
         b.classList.remove('hidden');
-        b.innerHTML = `📱 送信 <b>${Object.keys(r.subs).length}</b> / ${Object.keys(this.G.players).length}人`;
+        b.innerHTML = `${r.open ? `⏱ 残り <b>${Math.ceil(App.play.remain())}</b>秒` : '⏱ TIME UP'}　📱 送信 <b>${Object.keys(r.subs).length}</b> / ${Object.keys(this.G.players).length}人`;
     },
     renderPlayers() {
         const ids = Object.keys(this.G.players);
@@ -1436,8 +1448,9 @@ const Net = {
         const p = Score.G.players[pid]; if (!p) return { known: false };
         const v = { known: true, name: p.name };
         const r = Score.cur;
-        if (r && r.open) {
-            v.phase = 'open'; v.id = r.id; v.title = r.title; v.sys = r.sys;
+        if (r) {
+            v.phase = r.open ? 'open' : 'closed'; v.id = r.id; v.title = r.title; v.sys = r.sys;
+            v.remain = App.play.remain(); v.running = App.play.clock; v.limit = App.play.limit();
             const s = r.subs[pid]; if (s) v.my = { ans: s.ans, t: s.t };
         } else if (Score.last) {
             const L = Score.last, x = Score.result(L).find(y => y.pid === pid);
@@ -1448,6 +1461,7 @@ const Net = {
         return v;
     },
 };
+if (!HOST_ID) setInterval(() => App.play.tick(), 100);
 if (!HOST_ID) setInterval(() => { if ($('screen-title').classList.contains('active')) Score.renderPlayers(); }, 2000);
 
 // ==========================================
@@ -1664,7 +1678,7 @@ if (HOST_ID) (function initClient() {
     document.body.insertAdjacentHTML('beforeend', '<div id="cl"></div><div class="cnet hidden" id="cnet"><h2>接続が切れました</h2><button id="recon">再接続する</button><div style="font-size:14px">自動でも再接続を試みています…</div></div>');
     const KP = 'vqp3_pid_' + HOST_ID, KN = 'vqp3_name';
     let pid = load(KP, null), name = load(KN, ''), rejoin = !!pid;
-    let peer = null, conn = null, ok = false, retryT = 0, openT = 0, v = null, pending = null, draft = '', confirmAns = null, curId = null;
+    let peer = null, conn = null, ok = false, retryT = 0, openT = 0, v = null, pending = null, draft = '', confirmAns = null, curId = null, dl = null, frozen = 0;
     const root = $('cl');
 
     function connect() {
@@ -1700,6 +1714,7 @@ if (HOST_ID) (function initClient() {
         if (nv.phase === 'open' && nv.id !== curId) { curId = nv.id; draft = ''; confirmAns = null; pending = null; }
         if (pending && nv.phase === 'open' && nv.id === pending.id) { if (nv.my) pending = null; else sendMsg(pending); }
         if (nv.phase !== 'open') pending = null;
+        if (nv.phase === 'open') { frozen = nv.remain; dl = nv.running ? Date.now() + nv.remain * 1000 : null; }
         const typing = v && v.phase === 'open' && nv.phase === 'open' && v.id === nv.id && !nv.my && !pending && confirmAns == null && $('ain');
         v = nv;
         if (!typing) render();
@@ -1721,7 +1736,16 @@ if (HOST_ID) (function initClient() {
         setOK(ok);
     }
     const head = () => `<div class="cname">${esc(v.name)}</div>`;
-    const gHead = () => { const g = GAMES[v.sys] || { c1: '#45a29e', c2: '#1f2833' }; return `<div class="chead" style="background:linear-gradient(135deg, ${g.c1}, ${g.c2});">${esc(v.title)}</div>`; };
+    const gHead = () => { const g = GAMES[v.sys] || { c1: '#45a29e', c2: '#1f2833' }; return `<div class="chead" style="background:linear-gradient(135deg, ${g.c1}, ${g.c2});">${esc(v.title)}</div>` + (v.phase === 'open' ? '<div class="ctimer" id="ct"></div>' : ''); };
+    const remainNow = () => dl ? Math.max(0, (dl - Date.now()) / 1000) : frozen;
+    function ctick() {
+        if (!v || v.phase !== 'open') return;
+        const rm = remainNow(), t = $('ct');
+        if (t) { t.innerText = Math.ceil(rm) + '秒'; t.classList.toggle('low', rm <= 10); }
+        const sb = $('sb'); if (sb && rm <= 0) { sb.disabled = true; sb.innerText = '時間切れ'; }
+        const ok = $('ok'); if (ok && rm <= 0) { ok.disabled = true; ok.innerText = '時間切れ'; }
+    }
+    setInterval(ctick, 200);
     const totalBox = () => v.total != null ? `<div class="cbox"><div class="ckv"><span>合計</span><b>${v.total}点</b></div><div class="ckv" style="border:none;"><span>現在の順位</span><b>${v.trank}位 / ${v.tn}人</b></div></div>` : '';
     function render() {
         if (!v) return;
@@ -1743,6 +1767,13 @@ if (HOST_ID) (function initClient() {
                 const sub = () => { const a = inp.value.trim(); if (!a) { inp.focus(); return; } inp.blur(); confirmAns = a; render(); };
                 $('sb').onclick = sub; inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) sub(); };
             }
+            ctick();
+            return;
+        }
+        if (v.phase === 'closed') {
+            root.innerHTML = head() + `<div class="cbox">${gHead()}<div class="cres x" style="color:#fff; font-size:44px; margin-top:8px;">TIME UP!</div></div>
+                <div class="cbox"><div class="csub" style="margin-top:0;">あなたの答え</div><div class="cans">${v.my ? esc(v.my.ans) : '<span style="color:#8a9199;">未送信</span>'}</div>
+                ${v.my ? `<div class="csub">${v.my.t.toFixed(2)}秒で送信</div>` : ''}<div class="csub">正解発表をお待ちください</div></div>` + totalBox();
             return;
         }
         if (v.phase === 'result') {
