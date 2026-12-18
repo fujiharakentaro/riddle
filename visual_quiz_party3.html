@@ -148,6 +148,12 @@
         .row.top1 { background: rgba(254, 202, 87, 0.15); }
         .foot { font-size: 15px; color: var(--text-muted); margin-top: 8px; }
 
+        /* ---- 種目：スロット（パーティ1） ---- */
+        .sl-box { display: flex; padding: 25px; background: linear-gradient(135deg, #2c3e50, #1a252f); border-radius: 20px; border: 6px solid #45a29e; box-shadow: 0 15px 40px rgba(0,0,0,0.8); }
+        .sl-win { overflow: hidden; background: #f5f6fa; color: #2f3640; border-radius: 12px; position: relative; border: 4px solid #7f8c8d; box-shadow: inset 0 5px 15px rgba(0,0,0,0.2); }
+        .sl-win.locked { border-color: #ffa502; box-shadow: 0 0 30px #ffa502; }
+        .sl-strip { display: flex; flex-direction: column; align-items: center; }
+        .sl-ch { width: 100%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-family: "Hiragino Mincho ProN", serif; line-height: 1; }
         /* ---- 種目：一斉筆順（パーティ2） ---- */
         .st-svg { display: block; }
 
@@ -158,6 +164,11 @@
         /* ---- 種目：ダイスワード（パーティ1） ---- */
         .dice-box { position: absolute; inset: 0; }
         .dice-box canvas { display: block; }
+        .dice-hint { position: absolute; left: 0; right: 0; bottom: 3%; display: flex; justify-content: center; gap: 4vw; z-index: 5; pointer-events: none; }
+        .dh-word { display: flex; gap: 0.6vw; }
+        .dh-cell { width: var(--c); height: var(--c); border: 3px solid rgba(255,255,255,0.55); border-radius: 8px; background: rgba(0,0,0,0.45); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: calc(var(--c) * 0.62); font-family: sans-serif; }
+        .dh-cell.on { background: #feca57; border-color: #feca57; color: #1e272e; animation: dhPop .35s ease; }
+        @keyframes dhPop { from { transform: scale(1.35); } to { transform: none; } }
 
         /* ---- 種目：ネオン・極太 ---- */
         .neon-box { background: #0b0b0b; border: 1px solid #262626; border-radius: 16px; padding: 16px; display: flex; }
@@ -232,20 +243,19 @@ const GAMES = {
         answer: q => String(q.text).replace(/\r?\n/g, ''), label: q => String(q.text).replace(/\r?\n/g, '／'),
         note: '点の編集・部品の分け方・点滅のしかたの細かい調整は「ネオンクイズ.html」の問題設定で作って「ファイルに書き出す」→ 下の「ネオンクイズの問題ファイルを読み込む」で取り込めます（調整した内容もそのまま入ります）。',
     },
-    thin: {
-        rule: '真っ黒なかたまりが、だんだん細くなっていきます。\n中から出てくる言葉を当ててください！',
-        name: '極太から細く', icon: '🖋', c1: '#ffd36b', c2: '#f09030',
+    slot: {
+        rule: 'スロットのリールが回っています。\n各リールには、正解の1文字とニセの文字が入っています。\n時間がたつと、リールが1本ずつ正解の文字で止まっていきます。\n言葉を当ててください！',
+        name: 'スロット', icon: '🎰', c1: '#feca57', c2: '#ff9f43', standby: true,
         fields: [
-            { k: 'text', label: 'お題（答え）', ph: '例: 温故知新' },
-            { k: 'font', label: '書体', type: 'select', options: [['gothic', 'ゴシック'], ['mincho', '明朝'], ['maru', '丸ゴシック']], def: 'gothic' },
-            { k: 'shape', label: '角', type: 'select', options: [['round', '丸く太る'], ['square', '四角く太る']], def: 'round' },
-            { k: 'ease', label: '速さの変化', type: 'select', options: [['lin', '一定'], ['slowend', '最後ゆっくり'], ['slowstart', '最初ゆっくり']], def: 'lin' },
-            { k: 'col', label: '色', type: 'select', options: [['bw', '白地に黒'], ['wb', '黒地に白']], def: 'bw' },
+            { k: 'text', label: '答え（1文字ずつリールになる）', ph: '例: 焼肉定食' },
+            { k: 'dummies', label: 'ダミー文字（リールごとに「/」で区切って候補を並べる。空欄なら自動で作る）', ph: '例: 焼焦炒/牛豚魚/定低/食飯', optional: true },
             ALT,
         ],
         params: [
-            { k: 'r0', label: '最初の太さ（字の大きさに対する%）', short: '最初の太さ(%)', def: 12, min: 1, max: 40, step: 0.5 },
-            { k: 'sec', label: '細くなりきるまでの秒数', short: '秒数', def: 50, min: 1, step: 1 },
+            { k: 'speed', label: '回転の速さ（前作の初期値5）', short: '速さ', def: 5, min: 1, max: 10, step: 1 },
+            { k: 'dummyN', label: '1本のリールに入れるダミーの数（前作の初期値3）', short: 'ダミー数', def: 3, min: 1, max: 9, step: 1 },
+            { k: 'stopMin', label: 'リールが止まる間隔：最短（秒）', short: '間隔 最短', def: 5, min: 1, step: 0.5 },
+            { k: 'stopMax', label: 'リールが止まる間隔：最長（秒）', short: '間隔 最長', def: 10, min: 1, step: 0.5 },
         ],
         answer: q => q.text, label: q => q.text,
     },
@@ -261,13 +271,17 @@ const GAMES = {
         answer: q => q.answer, label: q => q.answer,
     },
     dice: {
-        rule: 'サイコロの面に、言葉の文字がバラバラに書かれています。\nクルクル回るサイコロを見て、言葉を当ててください！\n（サイコロが2個以上なら、言葉も2つ以上）',
+        rule: 'サイコロの面に、言葉の文字がバラバラに書かれています。\nクルクル回るサイコロを見て、言葉を当ててください！\n（サイコロが2個以上なら、言葉も2つ以上）\n下のマスは答えの文字数。時間がたつと、正しい位置に1文字ずつ入っていきます。',
         name: 'ダイスワード', icon: '🎲', c1: '#ff6b81', c2: '#ff4757', standby: true,
         fields: [
             { k: 'text', label: '言葉（4・6・8・12・20文字。スペース区切りで複数のサイコロ）', ph: '例: CUBE66 TETRA4' },
             ALT,
         ],
-        params: [{ k: 'speed', label: '回転スピード（前作の初期値130）', short: '回転', def: 130, min: 0, max: 300, step: 10 }],
+        params: [
+            { k: 'speed', label: '回転スピード（前作の初期値130）', short: '回転', def: 130, min: 0, max: 300, step: 10 },
+            { k: 'hintStart', label: 'ヒント：下のマスに1文字目が入るまでの秒数', short: 'ヒント開始(秒)', def: 15, min: 0, step: 1 },
+            { k: 'hintEvery', label: 'ヒント：そのあと何秒ごとに1文字ずつ入るか', short: 'ヒント間隔(秒)', def: 6, min: 0.5, step: 0.5 },
+        ],
         answer: q => q.text, label: q => q.text,
     },
     stroke: {
@@ -279,7 +293,7 @@ const GAMES = {
         note: '保存するときに KanjiVG から筆順データを取得します（インターネット接続が必要）。取得したデータは問題と一緒に保存されるので、本番はオフラインでも動きます。',
     },
 };
-const SYSTEMS = Object.keys(GAMES);
+const SYSTEMS = ['dice', 'mosaic', 'stroke', 'slot', 'neon'];   // ボード・設定に並ぶ順
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
@@ -1080,17 +1094,64 @@ const Modules = {
         reveal() { Neon.render(this.cv, this.b, true); },
     },
 
-    // ---------- 極太から細く ----------
-    thin: {
-        setup(q, st) {
-            this.T = Thin.build(q); this.t = 0;
-            st.innerHTML = `<div class="thin-box"><canvas class="stage-cv"></canvas></div>`;
-            this.cv = st.querySelector('canvas');
-            Thin.draw(this.cv, this.T, q, 0);
-            fitEl(this.cv, this.T.W, this.T.H, 0.94);
+    // ---------- スロット（パーティ1） ----------
+    slot: {
+        POOLS: {
+            HIRA: 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゃゅょっ',
+            KATA: 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポャュョッ',
+            KANJI: '一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六',
+            NUM: '0123456789',
         },
-        update(dt, q) { this.t += dt; Thin.draw(this.cv, this.T, q, this.t); return this.t >= (+q.sec || 20); },
-        reveal(q) { this.t = 1e9; Thin.draw(this.cv, this.T, q, this.t); },
+        setup(q, st) {
+            const text = [...String(q.text)], n = text.length;
+            const custom = String(q.dummies || '').split(/[\/／]/);
+            const nd = Math.max(1, Math.round(q.dummyN ?? 3));
+            const { w, h } = App.utils.stageSize();
+            const gap = 12;
+            this.H = Math.floor(Math.max(60, Math.min(h * 0.62, ((w * 0.9 - 50) / n - gap) * 150 / 110)));
+            const W = Math.floor(this.H * 110 / 150);
+            st.innerHTML = `<div class="sl-box" style="gap:${gap}px;"></div>`;
+            const box = st.querySelector('.sl-box');
+            this.reels = text.map((ch, i) => {
+                const chars = [ch], pool = [...(custom[i] || '').replace(/\s/g, '')];
+                for (let j = 0; j < nd; j++) {
+                    if (pool.length) chars.push(pool[Math.floor(Math.random() * pool.length)]);
+                    else {
+                        const r = Math.random() * 100; let P = this.POOLS.HIRA;
+                        if (r > 90) P = this.POOLS.NUM; else if (r > 70) P = this.POOLS.KATA; else if (r > 40) P = this.POOLS.KANJI;
+                        P = [...P]; chars.push(P[Math.floor(Math.random() * P.length)]);
+                    }
+                }
+                shuffle(chars);
+                const el = document.createElement('div'); el.className = 'sl-win'; el.style.width = W + 'px'; el.style.height = this.H + 'px';
+                const strip = document.createElement('div'); strip.className = 'sl-strip';
+                [...chars, chars[0]].forEach(c => { const d = document.createElement('div'); d.className = 'sl-ch'; d.style.height = this.H + 'px'; d.style.fontSize = Math.floor(this.H * 0.6) + 'px'; d.textContent = c; strip.appendChild(d); });
+                el.appendChild(strip); box.appendChild(el);
+                // 前作は1フレーム（60fps）ごとに 速さ×2〜3 px（コマの高さ150px）
+                const sp = (+q.speed || 5), speed = (sp * 2 + Math.random() * sp) * 60 * this.H / 150;
+                return { el, strip, speed, y: Math.random() * chars.length * this.H, total: chars.length * this.H, target: chars.indexOf(ch), stopped: false };
+            });
+            this.reels.forEach(r => this.draw(r));
+            this.t = 0; this.next = this.gap(q);
+        },
+        gap(q) { const a = +q.stopMin || 5, b = Math.max(a, +q.stopMax || 10); return a + Math.random() * (b - a); },
+        draw(r) { r.strip.style.transform = `translateY(-${r.total - r.y}px)`; },
+        lock(r) {
+            r.stopped = true; r.el.classList.add('locked');
+            r.strip.style.transition = 'transform 0.5s cubic-bezier(0.25, 1, 0.5, 1)';
+            r.strip.style.transform = `translateY(-${r.target * this.H}px)`;
+        },
+        update(dt, q) {
+            this.t += dt;
+            this.reels.forEach(r => { if (!r.stopped) { r.y = (r.y + r.speed * dt) % r.total; this.draw(r); } });
+            if (this.t >= this.next) {
+                const active = this.reels.filter(r => !r.stopped);
+                if (active.length) this.lock(active[Math.floor(Math.random() * active.length)]);
+                this.t = 0; this.next = this.gap(q);
+            }
+            return this.reels.every(r => r.stopped);
+        },
+        reveal() { this.reels.forEach(r => { if (!r.stopped) this.lock(r); }); },
     },
 
     // ---------- モザイク（パーティ1） ----------
@@ -1165,6 +1226,19 @@ const Modules = {
             });
             this.camera.position.z = 15 + Math.max(0, words.length - 2) * 5;
             this.renderer.render(this.scene, this.camera);
+            // 下のマス（答えの文字数）。時間がたつと正しい位置に1文字ずつ入る
+            const total = words.reduce((s, wd) => s + [...wd].length, 0);
+            const cs = Math.floor(Math.max(28, Math.min(70, (w * 0.86 - (words.length - 1) * w * 0.04) / total * 0.85, h * 0.1)));
+            const hint = document.createElement('div'); hint.className = 'dice-hint'; hint.style.setProperty('--c', cs + 'px');
+            this.cells = [];
+            words.forEach(wd => {
+                const g = document.createElement('div'); g.className = 'dh-word';
+                [...wd].forEach(ch => { const c = document.createElement('div'); c.className = 'dh-cell'; c.dataset.ch = ch; g.appendChild(c); this.cells.push(c); });
+                hint.appendChild(g);
+            });
+            box.appendChild(hint);
+            this.order = shuffle(this.cells.map((c, i) => i));
+            this.t = 0; this.filled = 0;
         },
         createPoly(chars, count) {
             const r = 3.0; let geo;
@@ -1208,12 +1282,16 @@ const Modules = {
             const spd = (q.speed ?? 130) / 100 * dt * 60;   // 前作は1フレームごと（60fps）の回転量
             this.meshes.forEach(m => { m.rotation.x += m.userData.rx * spd; m.rotation.y += m.userData.ry * spd; m.rotation.z += m.userData.rz * spd; });
             this.renderer.render(this.scene, this.camera);
+            this.t += dt;
+            const st = q.hintStart ?? 15, ev = Math.max(0.5, q.hintEvery ?? 6);
+            while (this.filled < this.cells.length && this.t >= st + this.filled * ev) this.fill(this.order[this.filled++]);
             return false;
         },
-        reveal() { if (this.renderer) this.renderer.render(this.scene, this.camera); },
+        fill(i) { const c = this.cells[i]; if (c && !c.classList.contains('on')) { c.textContent = c.dataset.ch; c.classList.add('on'); } },
+        reveal() { if (this.renderer) this.renderer.render(this.scene, this.camera); (this.cells || []).forEach((c, i) => this.fill(i)); },
         teardown() {
             if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss && this.renderer.forceContextLoss(); }
-            this.renderer = null; this.meshes = [];
+            this.renderer = null; this.meshes = []; this.cells = [];
         },
     },
 
