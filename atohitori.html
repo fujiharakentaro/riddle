@@ -99,7 +99,7 @@ body.host{background:#101030;overflow:hidden}
 #s-score .tt small{font-size:.55em;display:block;color:#555}
 #rows{flex:1;overflow:hidden;display:grid;gap:calc(10px*var(--k)) 40px;align-content:start;--k:1}
 .row{display:flex;align-items:center;gap:calc(18px*var(--k));background:#fff;border:3px solid var(--navy);border-radius:16px;padding:calc(6px*var(--k)) calc(18px*var(--k));font-size:calc(34px*var(--k));font-weight:900}
-.row .rk{width:calc(80px*var(--k));text-align:center;flex:none}
+.row .rk{min-width:calc(80px*var(--k));text-align:center;flex:none;white-space:nowrap}
 .row .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .an{font-size:.7em;color:#666;font-weight:700;flex:none;max-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .ad{flex:none;min-width:calc(90px*var(--k));text-align:center;border-radius:999px;color:#fff;background:var(--gray);font-size:.8em;padding:0 10px}
@@ -522,9 +522,8 @@ function initHost(){
     if(ph==='title'){show('s-title');renderQR();renderPlayers()}
     else if(ph==='question'){show('s-q');$('#qNo').textContent='第'+G.round+'問';$('#qOdai').textContent=G.odai;$('#qTimer').classList.remove('up');tick();renderQ();fitOdai()}
     else if(ph==='closed'||ph==='reveal'){show('s-rev');renderBoard()}
-    else if(ph==='score')renderScore(false);
-    else if(ph==='final')renderScore(true);
-    if(ph==='score'||ph==='final')show('s-score');
+    else if(ph==='score'){show('s-score');renderScore(false)}   // 先に表示してから大きさを測る
+    else if(ph==='final'){show('s-score');renderScore(true)}
     if(ph!==lastPh||!['title','score'].includes(ph))renderCtl();
     lastPh=ph;
   }
