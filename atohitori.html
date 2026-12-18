@@ -110,7 +110,7 @@ body.host{background:#101030;overflow:hidden}
 
 /* 操作バー */
 #ctl{position:fixed;left:0;right:0;bottom:0;background:rgba(16,16,48,.92);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;
-  opacity:.18;transition:opacity .2s;z-index:50;font-size:15px}
+  opacity:0;transition:opacity .25s;z-index:50;font-size:15px}
 #ctl:hover,#ctl:focus-within{opacity:1}
 #ctl button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;background:#fff;color:var(--navy)}
 #ctl button.main{background:var(--pink);color:#fff}
@@ -288,7 +288,7 @@ function initHost(){
     text=String(text||'').trim();if(!text){alert('お題を入れてください');return}
     if(!G.used.includes(text))G.used.push(text);G.cand=null;
     Object.assign(G,{round:G.round+1,odai:text,phase:'question',startAt:Date.now(),limit:+S.limit||30,subs:{},groups:[],steps:[],step:0,scored:false});
-    saveG();render();broadcast();
+    saveG();render();broadcast();botAnswer();
   }
   function closeQ(){
     if(G.phase!=='question')return;
@@ -347,7 +347,36 @@ function initHost(){
     return S.baseURL||location.href.split(/[?#]/)[0];
   }
   function netStat(m){const n=$('#netst');n.textContent=m;n.classList.toggle('bad',!netOK)}
-  const isOnline=pid=>Object.values(conns).some(r=>r.pid===pid);
+  const isOnline=pid=>(G.players[pid]&&G.players[pid].bot)||Object.values(conns).some(r=>r.pid===pid);
+
+  // ---------- テスト参加者（ダミー） ----------
+  // 出題されると、制限時間の前半〜中盤にランダムな答えを自動で送る。
+  // 答えは下の候補から「出やすさ」に差をつけて選ぶので、2人・3人・4人以上・1人だけがほどよく混ざる
+  const BOT_WORDS=['りんご','みかん','ばなな','いちご','ぶどう','もも','めろん','すいか','れもん','かき','なし','きうい'];
+  let botTimers=[];
+  function addBots(n){
+    let k=Object.values(G.players).filter(p=>p.bot).length;
+    for(let i=0;i<n;i++){const pid='bot_'+uid();G.players[pid]={name:uniqName('テスト'+(++k),pid),at:Date.now()+i,bot:true}}
+    saveG();renderPlayers();
+  }
+  function removeBots(){
+    Object.keys(G.players).forEach(pid=>{if(G.players[pid].bot){delete G.players[pid];delete G.subs[pid]}});
+    saveG();renderPlayers();
+  }
+  function botAnswer(){
+    botTimers.forEach(clearTimeout);botTimers=[];
+    const bots=Object.keys(G.players).filter(pid=>G.players[pid].bot);if(!bots.length)return;
+    const words=[...BOT_WORDS].sort(()=>Math.random()-0.5);
+    const w=words.map((_,i)=>1/(i+1));const sum=w.reduce((a,b)=>a+b,0);
+    const pick=()=>{let r=Math.random()*sum;for(let i=0;i<w.length;i++){r-=w[i];if(r<=0)return words[i]}return words[0]};
+    const round=G.round,maxT=Math.max(1,Math.min(G.limit*0.7,G.limit-1));
+    bots.forEach(pid=>{
+      botTimers.push(setTimeout(()=>{
+        if(G.phase!=='question'||G.round!==round||!G.players[pid])return;
+        G.subs[pid]={ans:pick(),t:Math.round(elapsed()*100)/100};saveG();renderQ();
+      },(0.5+Math.random()*maxT)*1000));
+    });
+  }
   function send(c,m){try{if(c.open)c.send(m)}catch(e){}}
   function sendView(r){if(r.pid)send(r.conn,{t:'view',v:playerView(r.pid)})}
   function sendViewTo(pid){Object.values(conns).forEach(r=>{if(r.pid===pid)sendView(r)})}
@@ -520,6 +549,9 @@ function initHost(){
       <div class="note">今の参加URL：${esc(hostURL||'（接続準備中）')}</div>
       <div style="margin-top:14px"><button class="main" data-s="save">保存して閉じる</button><button data-s="close">閉じる</button></div>
       <h3>参加者（${ids.length}人）</h3><div class="pl">${ids.map(id=>`<span>${esc(G.players[id].name)}<button data-kick="${id}">×</button></span>`).join('')||'まだいません'}</div>
+      <h3>テスト用の参加者</h3>
+      <div>人数 <input type="number" id="sBots" min="1" max="40" value="10" style="width:80px"> <button data-s="addBots">テスト参加者を追加</button> <button data-s="delBots">テスト参加者を全員消す</button></div>
+      <div class="note">出題すると、テスト参加者が時間内に自動で答えます（${BOT_WORDS.join('・')} のどれか）。スマホからこの中の答えを書けば、一致したときの表示も試せます。いまのテスト参加者：${Object.values(G.players).filter(p=>p.bot).length}人</div>
       <h3>やり直し</h3>
       <button data-s="undoQ">今の問題を取り消す</button>
       <button data-s="resetScore">得点だけリセット</button>
@@ -551,6 +583,8 @@ function initHost(){
       }
     }
     else if(c==='defOdai'){if(confirm('お題リストを最初から入っているお題（'+DEF_ODAI.length+'問）に戻します。今のリストは消えます。'))$('#sOdai').value=DEF_ODAI.join('\n')}
+    else if(c==='addBots'){addBots(Math.max(1,Math.min(40,+$('#sBots').value||10)));if(G.phase==='question')botAnswer();openSet()}
+    else if(c==='delBots'){removeBots();if(G.phase==='question')renderQ();openSet()}
     else if(c==='resetUsed'){G.used=[];G.cand=null;saveG();lastPh='';render();openSet()}
     else if(c==='resetScore'){if(confirm('得点と問題の記録を消します（参加者はそのまま）。')){const pl=G.players;G=freshGame();G.players=pl;saveG();$('#setDlg').classList.add('hidden');lastPh='';render();broadcast()}}
     else if(c==='resetAll'){if(confirm('参加者・得点・回答をすべて消します。スマホは参加し直しになります。')){G=freshGame();saveG();Object.values(conns).forEach(r=>{send(r.conn,{t:'view',v:{known:false}});r.pid=null});$('#setDlg').classList.add('hidden');lastPh='';render()}}
