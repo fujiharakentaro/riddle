@@ -108,7 +108,7 @@
         .speed-bar.collapsed label, .speed-bar.collapsed #btn-speed-save { display: none; }
         .speed-bar:not(.collapsed) { bottom: 100px; background: rgba(20,22,28,0.95); }
         #answer-banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70; display: none; background: linear-gradient(135deg, #feca57, #ff9f43); color: #2d3436; font-size: 36px; font-weight: 900; padding: 6px 40px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.7); white-space: nowrap; animation: fadeIn 0.3s ease; }
-        #sub-badge { position: absolute; top: 24px; left: 170px; z-index: 65; font-size: 20px; font-weight: 900; color: #fff; background: rgba(255,255,255,0.1); border: 1px solid #555; padding: 6px 16px; border-radius: 30px; }
+        #sub-badge { display: none !important; position: absolute; top: 24px; left: 170px; z-index: 65; font-size: 20px; font-weight: 900; color: #fff; background: rgba(255,255,255,0.1); border: 1px solid #555; padding: 6px 16px; border-radius: 30px; }
         #timeup { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-5deg); z-index: 66; font-size: 150px; font-weight: 900; color: #fff; background: #d63031; padding: 10px 60px; border-radius: 30px; border: 6px solid #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.8); pointer-events: none; }
         #sub-badge b { color: var(--text-highlight); font-size: 26px; }
         /* 残り時間（リング） */
@@ -128,7 +128,10 @@
         @keyframes cdPop { 0% { opacity: 0; transform: scale(1.8); } 25% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(0.85); } }
         /* ルール説明：ボタンと重ならないように縦に並べる */
         #screen-rule.active { justify-content: center; gap: 26px; padding: 70px 0 24px; box-sizing: border-box; }
-        #screen-rule .rule-card { max-height: calc(100vh - 210px); overflow-y: auto; }
+        #screen-rule .rule-card { overflow: hidden; }
+        #screen-rule .rule-head { padding: 2.4vh 20px; font-size: clamp(30px, min(6vw, 8vh), 72px); }
+        #screen-rule .rule-text { padding: 2vh 50px 3vh; line-height: 1.6; }
+        #screen-rule .rule-text.small { padding-top: 0; }
         #screen-rule .game-controls { position: static; transform: none; }
         .stage-cv { display: block; }
 
@@ -416,7 +419,7 @@ const HOST_ID = new URLSearchParams(location.search).get('host');
             <button class="btn-success hidden" id="btn-reveal" style="padding:18px 50px; font-size:24px;" onclick="App.play.reveal()">👁 正解発表 (Space)</button>
             <button class="btn-gold hidden" id="btn-result" style="padding:18px 50px; font-size:24px;" onclick="App.nav.toResult()">🏆 正解者発表 (Space)</button>
         </div>
-        <button class="btn-action" id="btn-reset" style="position:absolute; left:20px; bottom:24px; z-index:50; opacity:.55;" onclick="App.play.reset(true)">🔄 最初からやり直す</button>
+
         <div class="speed-bar collapsed" id="speed-bar"></div>
     </div>
 
@@ -667,8 +670,18 @@ const App = {
             $('rule-head').innerText = `${g.icon} ${g.name}`;
             $('rule-head').style.background = `linear-gradient(135deg, ${g.c1}, ${g.c2})`;
             $('rule-text').innerText = g.rule;
+            requestAnimationFrame(() => this.fitRule());
             $('rule-score').innerText = `⏱ 制限時間 ${App.play.limit()}秒　📱 答えはスマホから送信（1問1回）\n正解者の中で早い順に ${Score.pts().join('・')}点、それ以降は${App.S.rest}点`;
             this.switch('screen-rule');
+        },
+        // ルールの文字を、ボタンまで含めて画面に収まる大きさにする
+        fitRule() {
+            const card = document.querySelector('#screen-rule .rule-card'), tx = $('rule-text'), sc = $('rule-score');
+            const room = window.innerHeight - 70 - 26 - 90 - 30;
+            let f = Math.min(36, Math.max(22, window.innerWidth * 0.026));
+            const set = () => { tx.style.fontSize = f + 'px'; sc.style.fontSize = Math.max(14, f * 0.75) + 'px'; };
+            set();
+            while (card.scrollHeight > room && f > 14) { f -= 1; set(); }
         },
         ruleToGame() { if (this.rulePick) { this.toGame(this.rulePick.sys, this.rulePick.idx, this.rulePick.from); App.play.countdown(); } },
         backFromRule() { if (this.rulePick && this.rulePick.from === 'board') this.toBoard(); else this.toRoulette(); },
@@ -958,7 +971,7 @@ const App = {
         // 今の段階で必要なボタンだけ出す：スタート →（一時停止）→ TIME UP → 正解発表 → 正解者発表
         ui() {
             const s = this.state, show = (id, on) => $(id).classList.toggle('hidden', !on);
-            const playVisible = !this.cd && (s === 'idle' || s === 'playing' || s === 'paused');
+            const playVisible = !this.cd && s === 'idle';
             const bp = $('btn-play');
             bp.className = s === 'playing' ? 'btn-action' : 'btn-primary';
             show('btn-play', playVisible);
@@ -973,7 +986,7 @@ const App = {
             if (this.cd) return;
             if (this.state === 'timeup') return this.reveal();
             if (this.state === 'revealed') { if (Score.last) App.nav.toResult(); return; }
-            this.toggle();
+            if (this.state === 'idle') this.toggle();
         },
         toggle() {
             const cover = $('game-cover');
@@ -1394,8 +1407,18 @@ const Modules = {
                 dot.setAttribute('r', CONFIG.strokeDotRadius);
                 dot.setAttribute('fill', '#fff');
                 dot.style.filter = 'drop-shadow(0 0 2px #66fcf1)';
+                const trails = [];
+                for (let k = 0; k < 16; k++) {
+                    const tp = document.createElementNS(ns, 'path');
+                    tp.setAttribute('d', path.getAttribute('d')); tp.setAttribute('fill', 'none');
+                    tp.setAttribute('stroke', k < 3 ? '#e8fffd' : '#66fcf1'); tp.setAttribute('stroke-linecap', k === 0 ? 'round' : 'butt');
+                    tp.setAttribute('stroke-width', (4.2 * Math.pow(1 - k / 16, 1.3) + 0.4).toFixed(2));
+                    tp.setAttribute('stroke-opacity', (0.95 * Math.pow(1 - k / 16, 1.6)).toFixed(2));
+                    tp.style.filter = 'drop-shadow(0 0 2.5px rgba(102,252,241,0.9))';
+                    path.parentNode.appendChild(tp); trails.push(tp);
+                }
                 path.parentNode.appendChild(dot);
-                return { path, dot, len: path.getTotalLength() };
+                return { path, dot, trails, len: path.getTotalLength() };
             });
             this.p = 0; this.t = 0; this.trail = 0; this.full = false;
             this.draw();
@@ -1406,10 +1429,13 @@ const Modules = {
             this.items.forEach(it => {
                 const pt = it.path.getPointAtLength(it.len * p);
                 it.dot.setAttribute('cx', pt.x); it.dot.setAttribute('cy', pt.y);
-                const a = Math.max(0, p - tr) * it.len, b = p * it.len;
-                if (this.full) { it.path.setAttribute('stroke', '#fff'); it.path.style.strokeDasharray = ''; it.path.style.strokeDashoffset = ''; }
-                else if (b - a > 0.01) { it.path.setAttribute('stroke', 'rgba(255,255,255,0.9)'); it.path.style.strokeDasharray = `${b - a} ${it.len + 10}`; it.path.style.strokeDashoffset = `${-a}`; }
-                else it.path.setAttribute('stroke', 'none');
+                it.path.setAttribute('stroke', this.full ? '#fff' : 'none');
+                const N = it.trails.length;
+                it.trails.forEach((tp, k) => {
+                    const a = Math.max(0, p - tr * (k + 1) / N) * it.len, b = Math.max(0, p - tr * k / N) * it.len;
+                    if (this.full || b - a < 0.01) { tp.style.display = 'none'; return; }
+                    tp.style.display = ''; tp.style.strokeDasharray = `${b - a} ${it.len + 10}`; tp.style.strokeDashoffset = `${-a}`;
+                });
             });
         },
         // n秒に1回、自動で書く。何回かごとに残像が伸びる
@@ -1806,6 +1832,7 @@ App.roulette = {
 
 if (!HOST_ID) {
     window.addEventListener('resize', () => { if ($('screen-roulette').classList.contains('active')) { App.roulette.resize(); App.roulette.draw(0, 1, App.roulette.phase === 'result' ? 1 : 0); } });
+    window.addEventListener('resize', () => { if ($('screen-rule').classList.contains('active')) App.nav.fitRule(); });
     window.addEventListener('keydown', e => {
         if (e.code === 'Space' && $('screen-rule').classList.contains('active')) {
             e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
