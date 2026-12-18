@@ -317,6 +317,15 @@ function initHost(){
     }
     G.step=G.steps.length;G.phase='score';saveG();render();broadcast();
   }
+  // タイトル（参加QRの画面）へ戻る。得点に入る前の問題は取り消す。得点・参加者はそのまま
+  function goTitle(){
+    if(['question','closed','reveal'].includes(G.phase)&&!G.scored){
+      if(!confirm(`第${G.round}問「${G.odai}」はまだ得点に入っていません。この問題を取り消してタイトルへ戻りますか？`))return;
+      G.used=G.used.filter(x=>x!==G.odai);G.cand=G.odai;
+      Object.assign(G,{round:G.round-1,subs:{},groups:[],steps:[],step:0,scored:true});
+    }
+    G.phase='title';saveG();render();broadcast();
+  }
   function next(){
     const ph=G.phase;
     if(ph==='title'||ph==='score')startQuestion($('#odIn')&&$('#odIn').value);
@@ -517,9 +526,9 @@ function initHost(){
       c.innerHTML=done?`<button class="main" id="cSc">得点へ ▶</button>`:`<button class="main" id="cNx">めくる ▶</button><button id="cAll">全部めくる</button><span>${G.step}/${G.steps.length}</span>`;
       if(done)$('#cSc').onclick=toScore;else{$('#cNx').onclick=()=>revealNext(false);$('#cAll').onclick=()=>revealNext(true)}
     }else if(ph==='final'){
-      c.innerHTML=`<button id="cBack">参加画面へ戻る</button>`;
-      $('#cBack').onclick=()=>{G.phase='title';saveG();render();broadcast()};
+      c.innerHTML='';
     }
+    if(ph!=='title'){c.insertAdjacentHTML('beforeend','<button id="cTitle" style="margin-left:14px">タイトルへ</button>');$('#cTitle').onclick=goTitle}
   }
   let lastPh='';
   function render(){
