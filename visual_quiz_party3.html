@@ -316,10 +316,10 @@ const GAMES = {
         answer: q => q.answer, label: q => q.answer,
     },
     dice: {
-        rule: 'サイコロの面に、言葉の文字がバラバラに書かれています。\nクルクル回るサイコロを見て、言葉を当ててください！\n（サイコロが2個以上なら、言葉も2つ以上）\n下のマスは答えの文字数。時間がたつと、正しい位置に1文字ずつ入っていきます。',
+        rule: 'サイコロの面に、言葉の文字がバラバラに書かれています。\nクルクル回るサイコロを見て、言葉を当ててください！\n下のマスは答えの文字数。時間がたつと、正しい位置に1文字ずつ入っていきます。',
         name: 'ダイスワード', icon: '🎲', c1: '#ff6b81', c2: '#ff4757', standby: true,
         fields: [
-            { k: 'text', label: '言葉（4・6・8・12・20文字。スペース区切りで複数のサイコロ）', ph: '例: CUBE66 TETRA4' },
+            { k: 'text', label: '言葉（4・6・8・12・20文字）', ph: '例: CUBE66' },
             ALT,
         ],
         params: [
@@ -478,11 +478,13 @@ const Neon = (() => {
     function toFull(ch) { const c = ch.codePointAt(0); if (ch === ' ') return '　'; if (c >= 0x21 && c <= 0x7e) return String.fromCodePoint(c + 0xFEE0); return ch; }
     function baseGlyph(ch, n) {
         const out = new Uint8Array(n * n); ch = toFull(ch); if (ch === '　') return out;
-        const f = DOTFONT[n], k = f.chars.indexOf(ch);
+        // 24ドットの内蔵ドットフォントは、かな（ひらがな・カタカナ）だけ筆文字っぽい形なので、ゴシック体から作って漢字に合わせる
+        const kana = n === 24 && /[ぁ-ゖァ-ヶ]/.test(ch);
+        const f = DOTFONT[n], k = kana ? -1 : f.chars.indexOf(ch);
         if (k >= 0) { if (!f.bin) f.bin = Uint8Array.from(atob(f.data), c => c.charCodeAt(0)); const B = n / 8, o = k * n * B;
             for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) out[j * n + i] = f.bin[o + j * B + (i >> 3)] >> (7 - (i & 7)) & 1; return out; }
         const c = document.createElement('canvas'); c.width = c.height = n; const t = c.getContext('2d', { willReadFrequently: true });
-        t.font = '600 ' + Math.round(n * .94) + 'px "Hiragino Sans","Noto Sans JP",sans-serif'; t.textAlign = 'center'; t.fillStyle = '#000';
+        t.font = (kana ? 300 : 600) + ' ' + Math.round(n * .94) + 'px "Hiragino Sans","Noto Sans JP",sans-serif'; t.textAlign = 'center'; t.fillStyle = '#000';
         const m = t.measureText(ch), as = m.actualBoundingBoxAscent || n * .8, ds = m.actualBoundingBoxDescent || n * .1;
         t.fillText(ch, n / 2, Math.round(n / 2 + (as - ds) / 2)); const d = t.getImageData(0, 0, n, n).data;
         for (let i = 0; i < n * n; i++) out[i] = d[i * 4 + 3] >= 110 ? 1 : 0; return out;
@@ -906,9 +908,8 @@ const App = {
             }
             if (sys === 'neon' && old && old.text !== q.text) delete q.edits;   // 字が変わったら点の編集は使えない
             if (sys === 'dice') {
-                q.text = q.text.toUpperCase().replace(/\s+/g, ' ');
-                const bad = q.text.split(' ').filter(w => ![4, 6, 8, 12, 20].includes([...w].length));
-                if (bad.length) return alert(`サイコロの面の数（4・6・8・12・20文字）になっていない言葉があります：${bad.join(' ')}`);
+                q.text = q.text.toUpperCase().replace(/\s+/g, '');   // サイコロは1個（空白は詰める）
+                if (![4, 6, 8, 12, 20].includes([...q.text].length)) return alert(`サイコロの面の数（4・6・8・12・20文字）になっていません：${q.text}（${[...q.text].length}文字）`);
             }
             if (sys === 'stroke' && !(old && old.text === q.text && old.strokes)) {
                 const btn = $('btn-save-stroke'); const label = btn.innerText;
