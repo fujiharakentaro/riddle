@@ -50,6 +50,8 @@ body.host{background:#101030;overflow:hidden}
 
 /* 出題 */
 #s-q{padding:56px 80px 50px;align-items:center}
+#s-q .qtop{display:flex;gap:24px;align-items:center}
+#s-q .hira{font-size:46px;font-weight:900;background:var(--pink);color:#fff;padding:6px 40px;border-radius:999px;border:4px solid var(--navy)}
 #s-q .qno{font-size:46px;font-weight:900;background:var(--navy);color:#fff;padding:6px 40px;border-radius:999px}
 #s-q .odai{flex:1;width:100%;margin:36px 0;background:#fff;border:6px solid var(--navy);border-radius:40px;box-shadow:14px 14px 0 var(--navy);
   display:flex;align-items:center;justify-content:center;text-align:center;padding:30px 60px;font-weight:900;line-height:1.3;word-break:break-word}
@@ -226,7 +228,7 @@ function initHost(){
       </div>
     </div>
     <div class="scr" id="s-q">
-      <div class="qno" id="qNo"></div>
+      <div class="qtop"><div class="qno" id="qNo"></div><div class="hira">ひらがなで回答</div></div>
       <div class="odai" id="qOdai"></div>
       <div class="bot">
         <div class="timer" id="qTimer"></div>
@@ -442,9 +444,9 @@ function initHost(){
     while((el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)&&f>40){f-=6;el.style.fontSize=f+'px'}
   }
   // 大きめから始めて、はみ出さなくなるまで縮める。余ったら上下の真ん中に寄せる
-  function fitK(el,min,max){
+  function fitK(el,min,max,extra){
     el.style.paddingTop='0';let k=max;el.style.setProperty('--k',k);
-    while((el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)&&k>min){k-=0.04;el.style.setProperty('--k',k.toFixed(2))}
+    while((el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2||(extra&&!extra()))&&k>min){k-=0.04;el.style.setProperty('--k',k.toFixed(2))}
     const f=el.firstElementChild,l=el.lastElementChild;
     if(f&&l){const h=l.offsetTop+l.offsetHeight-f.offsetTop,pad=Math.max(0,(el.clientHeight-h)/2);el.style.paddingTop=pad+'px'}
   }
@@ -477,7 +479,11 @@ function initHost(){
       }
       return`<div class="sec ${s.cls}"><div class="sh">${s.lab}<small>${s.pt}点</small></div><div class="cards">${body}</div></div>`;
     }).join('');
-    fitK(b,0.4,2.2);
+    // 各段のカードが何行に分かれているか
+    const lines=()=>[...b.querySelectorAll('.cards')].map(c=>new Set([...c.querySelectorAll('.card,.solo>span')].map(e=>e.offsetTop)).size);
+    b.style.paddingTop='0';b.style.setProperty('--k',1);const base=lines();
+    const wrapOK=()=>lines().every((n,i)=>n<=base[i]);
+    fitK(b,0.4,2.2,wrapOK);
   }
   function renderScore(fin){
     const sc=$('#s-score');sc.classList.toggle('fin',!!fin);
@@ -699,7 +705,7 @@ function initClient(){
         root.innerHTML=head()+qHead()+`<div class="ctimer" id="ct" style="margin-top:10px"></div></div><div class="cbox"><div class="cans">${esc(pending.ans)}</div><div class="csub">送信中…</div></div>`;
       }else{
         root.innerHTML=head()+qHead()+`<div class="ctimer" id="ct" style="margin-top:10px"></div></div>
-          <div class="cbox"><input class="cin" id="ain" style="margin-top:0" placeholder="ひらがなで入力" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(draft)}">
+          <div class="cbox"><div class="cbig" style="color:var(--pink)">ひらがなで回答</div><input class="cin" id="ain" placeholder="ひらがなで入力" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(draft)}">
           <div class="cerr" id="aerr">${esc(err)}</div>
           <button class="cbtn" id="sb">送信</button>${editing?'<button class="cbtn sec" id="cancel">やめる</button>':''}</div>`;
         const inp=$('#ain');inp.oninput=()=>{draft=inp.value;if(err){err='';$('#aerr').textContent=''}};
