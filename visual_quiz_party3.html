@@ -790,7 +790,9 @@ const App = {
         },
         fieldHTML(sys, f) {
             const id = `f-${sys}-${f.k}`;
-            if (f.type === 'image') return `<div class="form-row"><label>${f.label}</label><input type="file" id="${id}" accept="image/*" style="background:#1f2833; padding:10px; border-radius:6px; color:#fff;"><span class="hint" id="${id}-hint"></span></div>`;
+            if (f.type === 'image') return `<div class="form-row"><label>${f.label}</label><input type="file" id="${id}" accept="image/*" style="background:#1f2833; padding:10px; border-radius:6px; color:#fff;" onchange="App.settings.imgPreview('${id}')">
+                <div id="${id}-paste" style="margin-top:8px; padding:14px; border:2px dashed #45a29e; border-radius:8px; color:#c5c6c7; text-align:center; font-size:14px;">📋 画像をコピーして、この画面で ⌘V（WindowsはCtrl+V）を押すと貼り付けられます</div>
+                <img id="${id}-prev" style="display:none; margin-top:8px; max-height:140px; max-width:100%; border-radius:6px;"><span class="hint" id="${id}-hint"></span></div>`;
             if (f.type === 'select') return `<div class="form-row"><label>${f.label}</label><select id="${id}">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === f.def ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
             if (f.type === 'reels') return `<div class="form-row"><label>${f.label}</label><input type="hidden" id="${id}"><div class="reel-edit" id="${id}-ui"><span class="hint">↑ 先に答えを入れてください</span></div></div>`;
             if (f.type === 'textarea') return `<div class="form-row"><label>${f.label}</label><textarea id="${id}" placeholder="${esc(f.ph)}"></textarea></div>`;
@@ -869,12 +871,19 @@ const App = {
             $(`btn-save-${sys}`).style.background = 'linear-gradient(135deg, #f39c12, #e67e22)';
             $(`btn-cancel-${sys}`).style.display = 'block';
             g.fields.forEach(f => {
-                if (f.type === 'image') { $(`f-${sys}-${f.k}`).value = ''; $(`f-${sys}-${f.k}-hint`).innerText = '※画像を変えないときは空のままでOK'; }
+                if (f.type === 'image') { $(`f-${sys}-${f.k}`).value = ''; this.imgPreview(`f-${sys}-${f.k}`); $(`f-${sys}-${f.k}-hint`).innerText = '※画像を変えないときは空のままでOK'; }
                 else $(`f-${sys}-${f.k}`).value = q[f.k] ?? f.def ?? '';
             });
             g.params.forEach(p => $(`p-${sys}-${p.k}`).value = q[p.k] ?? p.def);
             if (sys === 'slot') this.renderReels();
             this.renderLists();
+        },
+        // 画像欄の確認用サムネイル（ファイルを選んだとき・貼り付けたとき）
+        imgPreview(id) {
+            const inp = $(id), pv = $(id + '-prev'); if (!pv) return;
+            const file = inp.files && inp.files[0];
+            if (pv.src.startsWith('blob:')) URL.revokeObjectURL(pv.src);
+            if (file) { pv.src = URL.createObjectURL(file); pv.style.display = 'block'; } else { pv.removeAttribute('src'); pv.style.display = 'none'; }
         },
         cancelEdit(sys) {
             this.editing = { sys: null, idx: -1 };
@@ -884,7 +893,7 @@ const App = {
             $(`btn-cancel-${sys}`).style.display = 'none';
             g.fields.forEach(f => {
                 $(`f-${sys}-${f.k}`).value = f.def ?? '';
-                if (f.type === 'image') $(`f-${sys}-${f.k}-hint`).innerText = '';
+                if (f.type === 'image') { this.imgPreview(`f-${sys}-${f.k}`); $(`f-${sys}-${f.k}-hint`).innerText = ''; }
             });
             g.params.forEach(p => $(`p-${sys}-${p.k}`).value = p.def);
             if (sys === 'slot') this.renderReels();
@@ -1630,6 +1639,23 @@ const Score = {
         this.G = { players: {}, rounds: [] }; this.cur = null; this.last = null; this.save(); store(KEY_USED, []); store(KEY_SHOWN, []); Net.forgetAll(); App.renderBoard(); App.settings.renderNet(); this.renderPlayers();
     },
 };
+// 問題設定で、コピーした画像を ⌘V / Ctrl+V で画像欄に貼り付ける（いま開いているタブの画像欄へ）
+document.addEventListener('paste', e => {
+    if (!$('screen-settings').classList.contains('active')) return;
+    const g = GAMES[App.settings.current]; if (!g) return;
+    const f = g.fields.find(x => x.type === 'image'); if (!f) return;
+    const items = [...((e.clipboardData && e.clipboardData.items) || [])];
+    const it = items.find(x => x.kind === 'file' && x.type.startsWith('image/')); if (!it) return;
+    // 文字の入力欄で、文字も一緒にコピーされているときは普通の貼り付けにする
+    const tg = e.target, typing = tg && (tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && tg.type !== 'file'));
+    if (typing && items.some(x => x.kind === 'string' && x.type === 'text/plain')) return;
+    const file = it.getAsFile(); if (!file) return;
+    e.preventDefault();
+    const id = `f-${App.settings.current}-${f.k}`, dt = new DataTransfer();
+    dt.items.add(new File([file], file.name || 'paste.png', { type: file.type }));
+    $(id).files = dt.files; App.settings.imgPreview(id);
+    $(id + '-hint').innerText = '貼り付けた画像を使います（保存すると反映）';
+});
 document.addEventListener('click', e => {
     const el = e.target.closest('#res-tbl .ok[data-pid]'); if (!el || !Score.last) return;
     const s = Score.last.subs[el.dataset.pid]; if (!s) return;
