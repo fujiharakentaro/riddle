@@ -85,8 +85,11 @@ body.host{background:#101030;overflow:hidden}
 .card .a{font-size:calc(54px*var(--k));font-weight:900;line-height:1.25;display:flex;align-items:center;gap:14px}
 .card .a .n{font-size:.5em;background:var(--navy);color:#fff;border-radius:999px;padding:2px 14px;flex:none}
 .card .nm{font-size:calc(22px*var(--k));font-weight:700;color:#555;margin-top:2px}
-.card.hid{background:#e9e6f3;color:#b5b2c8;box-shadow:none;border-style:dashed;display:flex;align-items:center;justify-content:center}
-.card.hid .a{justify-content:center}
+/* めくる前：中身は答えと同じ大きさで場所を取ったまま見えなくし、「？」を重ねる（めくっても大きさ・位置が変わらない） */
+.card.hid,.solo span.hid{position:relative;background:#e9e6f3;box-shadow:6px 6px 0 transparent;border-style:dashed;color:transparent}
+.hid *{color:transparent!important;background:transparent!important}
+.hid::after{content:'？';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b5b2c8;font-weight:900;font-size:calc(54px*var(--k))}
+.solo span.hid::after{font-size:calc(30px*var(--k))}
 .s2 .card:not(.hid){background:#ffe3ea}
 .card.new,.solo.new{animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
@@ -468,13 +471,11 @@ function initHost(){
       let body;
       if(s.cls==='s1'){
         const open=revealed(s.gs[0]),isNew=open&&cur&&cur.kind==='solo';
-        body=open?`<div class="solo ${isNew?'new':''}">${s.gs.map(g=>`<span>${esc(g.ans)}<i>${esc(G.players[g.pids[0]].name)}</i></span>`).join('')}</div>`
-                 :`<div class="card hid"><div class="a">？ × ${s.gs.length}</div></div>`;
+        body=`<div class="solo ${isNew?'new':''}">${s.gs.map(g=>`<span class="${open?'':'hid'}">${esc(g.ans)}<i>${esc(G.players[g.pids[0]].name)}</i></span>`).join('')}</div>`;
       }else{
         body=s.gs.map(g=>{
-          if(!revealed(g))return`<div class="card hid"><div class="a">？</div></div>`;
           const isNew=cur&&cur.kind==='g'&&cur.ans===g.ans;
-          return`<div class="card ${isNew?'new':''}"><div class="a">${esc(g.ans)}<span class="n">${g.n}人</span></div><div class="nm">${g.pids.map(p=>esc(G.players[p].name)).join('・')}</div></div>`;
+          return`<div class="card ${!revealed(g)?'hid':isNew?'new':''}"><div class="a">${esc(g.ans)}<span class="n">${g.n}人</span></div><div class="nm">${g.pids.map(p=>esc(G.players[p].name)).join('・')}</div></div>`;
         }).join('');
       }
       return`<div class="sec ${s.cls}"><div class="sh">${s.lab}<small>${s.pt}点</small></div><div class="cards">${body}</div></div>`;
