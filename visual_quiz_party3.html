@@ -81,6 +81,12 @@
         .form-box { background: #0b0c10; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #2c3a47; }
         .form-row { margin-bottom: 16px; display: flex; flex-direction: column; gap: 8px; }
         .form-row label { font-weight: bold; }
+        .reel-edit { display: flex; flex-wrap: wrap; gap: 10px; }
+        .re-col { width: 110px; background: #0b0c10; border: 1px solid #45a29e; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .re-ans { width: 70px; height: 70px; background: #fff; color: #1e272e; border: 4px solid #feca57; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 900; font-family: serif; }
+        .re-in { width: 100%; box-sizing: border-box; text-align: center; font-size: 18px; padding: 6px; }
+        .re-tiles { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; min-height: 34px; }
+        .re-tiles span { width: 30px; height: 30px; background: #dfe6e9; color: #2d3436; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; font-family: serif; }
         .form-grid { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
         .form-grid .form-row { margin-bottom: 0; }
         .param-row { display: flex; flex-wrap: wrap; gap: 20px; padding: 14px; background: #1f2833; border-radius: 8px; margin-bottom: 16px; }
@@ -123,7 +129,8 @@
         @keyframes tmrPulse { 50% { transform: scale(1.08); } }
         #tmr.idle .lab small { color: #feca57; }
         /* スタート前のカウントダウン */
-        #cdown { position: absolute; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); pointer-events: none; }
+        #cdown { position: absolute; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; background: #0b0c10; pointer-events: none; }
+        #timeup-bg { position: absolute; inset: 0; z-index: 64; background: #0b0c10; }
         #cdown b { font-family: 'Roboto Condensed', 'Helvetica Neue', sans-serif; font-size: 34vh; font-weight: 700; color: #fff; text-shadow: 0 0 40px rgba(102,252,241,0.8), 0 10px 30px rgba(0,0,0,0.8); animation: cdPop .9s ease-out both; }
         @keyframes cdPop { 0% { opacity: 0; transform: scale(1.8); } 25% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(0.85); } }
         /* ルール説明：ボタンと重ならないように縦に並べる */
@@ -271,14 +278,14 @@ const GAMES = {
         name: 'スロット', icon: '🎰', c1: '#feca57', c2: '#ff9f43', standby: true,
         fields: [
             { k: 'text', label: '答え（1文字ずつリールになる）', ph: '例: 焼肉定食' },
-            { k: 'dummies', label: 'ダミー文字（リールごとに「/」で区切って候補を並べる。空欄なら自動で作る）', ph: '例: 焼焦炒/牛豚魚/定低/食飯', optional: true },
+            { k: 'dummies', label: 'リールごとのニセ文字（答えを入れるとリールが並ぶので、それぞれに混ぜたい文字を打つ。空欄のリールはおまかせ）', type: 'reels', optional: true },
             ALT,
         ],
         params: [
             { k: 'speed', label: '回転の速さ（前作の初期値5）', short: '速さ', def: 5, min: 1, max: 10, step: 1 },
-            { k: 'dummyN', label: '1本のリールに入れるダミーの数（前作の初期値3）', short: 'ダミー数', def: 3, min: 1, max: 9, step: 1 },
-            { k: 'stopMin', label: 'リールが止まる間隔：最短（秒）', short: '間隔 最短', def: 5, min: 1, step: 0.5 },
-            { k: 'stopMax', label: 'リールが止まる間隔：最長（秒）', short: '間隔 最長', def: 10, min: 1, step: 0.5 },
+            { k: 'dummyN', label: 'おまかせのリールに入れるニセ文字の数', short: 'おまかせ数', def: 3, min: 1, max: 9, step: 1 },
+            { k: 'stopFirst', label: '1本目のリールが止まるまでの秒数', short: '1本目(秒)', def: 10, min: 0, step: 0.5 },
+            { k: 'stopEvery', label: 'そのあと何秒ごとに1本ずつ止まるか', short: '間隔(秒)', def: 8, min: 0.5, step: 0.5 },
         ],
         answer: q => q.text, label: q => q.text,
     },
@@ -409,6 +416,7 @@ const HOST_ID = new URLSearchParams(location.search).get('host');
         <div id="sub-badge" class="hidden"></div>
         <div id="tmr"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="tmr-fg" cx="60" cy="60" r="52"/></svg><div class="lab"><small id="tmr-lab">残り</small><b id="tmr-n">60</b></div></div>
         <div id="cdown"></div>
+        <div id="timeup-bg" class="hidden"></div>
         <div id="timeup" class="hidden">TIME UP!</div>
         <div id="answer-banner"></div>
         <div id="stage"></div>
@@ -756,14 +764,31 @@ const App = {
                 pane.innerHTML = html;
                 panes.appendChild(pane);
             });
+            if ($('f-slot-text')) $('f-slot-text').addEventListener('input', () => this.renderReels());
             this.colorTabs();
         },
         fieldHTML(sys, f) {
             const id = `f-${sys}-${f.k}`;
             if (f.type === 'image') return `<div class="form-row"><label>${f.label}</label><input type="file" id="${id}" accept="image/*" style="background:#1f2833; padding:10px; border-radius:6px; color:#fff;"><span class="hint" id="${id}-hint"></span></div>`;
             if (f.type === 'select') return `<div class="form-row"><label>${f.label}</label><select id="${id}">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === f.def ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+            if (f.type === 'reels') return `<div class="form-row"><label>${f.label}</label><input type="hidden" id="${id}"><div class="reel-edit" id="${id}-ui"><span class="hint">↑ 先に答えを入れてください</span></div></div>`;
             if (f.type === 'textarea') return `<div class="form-row"><label>${f.label}</label><textarea id="${id}" placeholder="${esc(f.ph)}"></textarea></div>`;
             return `<div class="form-row"><label>${f.label}</label><input type="text" id="${id}" placeholder="${esc(f.ph)}"></div>`;
+        },
+        // スロット：答えの1文字ごとにリールの入力欄を並べる
+        renderReels() {
+            const tx = $('f-slot-text'), hid = $('f-slot-dummies'), ui = $('f-slot-dummies-ui');
+            if (!tx || !ui) return;
+            const chars = [...tx.value.trim()], cur = (hid.value || '').split(/[\/／]/);
+            if (!chars.length) { ui.innerHTML = '<span class="hint">↑ 先に答えを入れてください</span>'; return; }
+            ui.innerHTML = chars.map((ch, i) => `<div class="re-col"><div class="re-ans">${esc(ch)}</div><input class="re-in" data-i="${i}" placeholder="おまかせ" value="${esc(cur[i] || '')}"><div class="re-tiles" id="re-t-${i}"></div></div>`).join('');
+            const sync = () => {
+                const vals = [...ui.querySelectorAll('.re-in')].map(x => x.value.replace(/[\s\/／]/g, ''));
+                hid.value = vals.some(v => v) ? vals.join('/') : '';
+                vals.forEach((v, i) => { $(`re-t-${i}`).innerHTML = [...new Set([...v])].map(c => `<span>${esc(c)}</span>`).join(''); });
+            };
+            ui.querySelectorAll('.re-in').forEach(x => x.oninput = sync);
+            sync();
         },
         colorTabs() {
             [...SYSTEMS, 'net'].forEach(sys => {
@@ -827,6 +852,7 @@ const App = {
                 else $(`f-${sys}-${f.k}`).value = q[f.k] ?? f.def ?? '';
             });
             g.params.forEach(p => $(`p-${sys}-${p.k}`).value = q[p.k] ?? p.def);
+            if (sys === 'slot') this.renderReels();
             this.renderLists();
         },
         cancelEdit(sys) {
@@ -840,6 +866,7 @@ const App = {
                 if (f.type === 'image') $(`f-${sys}-${f.k}-hint`).innerText = '';
             });
             g.params.forEach(p => $(`p-${sys}-${p.k}`).value = p.def);
+            if (sys === 'slot') this.renderReels();
             this.renderLists();
         },
         async save(sys) {
@@ -957,7 +984,7 @@ const App = {
             Score.cancel();
             this.tAcc = 0; this.clock = false;
             $('answer-banner').style.display = 'none';
-            $('timeup').classList.add('hidden');
+            $('timeup').classList.add('hidden'); $('timeup-bg').classList.add('hidden');
             $('btn-result').classList.add('hidden');
             const cover = $('game-cover');
             cover.style.display = GAMES[this.sys].standby ? 'flex' : 'none';
@@ -1071,7 +1098,7 @@ const App = {
             this.tAcc = Math.min(this.limit(), this.elapsed()); this.clock = false;
             this.state = 'timeup'; cancelAnimationFrame(this.raf);
             $('game-cover').style.display = 'none';
-            $('timeup').classList.remove('hidden');
+            $('timeup').classList.remove('hidden'); $('timeup-bg').classList.remove('hidden');
             Score.lock();
             this.ui();
         },
@@ -1080,7 +1107,7 @@ const App = {
             $('game-cover').style.display = 'none';
             this.clockOff();
             this.state = 'revealed'; cancelAnimationFrame(this.raf);
-            $('timeup').classList.add('hidden');
+            $('timeup').classList.add('hidden'); $('timeup-bg').classList.add('hidden');
             this.mod.reveal(this.q);
             const b = $('answer-banner');
             b.innerText = `正解：${GAMES[this.sys].answer(this.q)}`;
@@ -1204,10 +1231,10 @@ const Modules = {
             st.innerHTML = `<div class="sl-box" style="gap:${gap}px;"></div>`;
             const box = st.querySelector('.sl-box');
             this.reels = text.map((ch, i) => {
-                const chars = [ch], pool = [...(custom[i] || '').replace(/\s/g, '')];
-                for (let j = 0; j < nd; j++) {
-                    if (pool.length) chars.push(pool[Math.floor(Math.random() * pool.length)]);
-                    else {
+                const chars = [ch], pool = [...new Set([...(custom[i] || '').replace(/\s/g, '')])].filter(c => c !== ch);
+                if (pool.length) chars.push(...pool);   // 書いたニセ文字はそのまま全部入れる
+                else for (let j = 0; j < nd; j++) {
+                    {
                         const r = Math.random() * 100; let P = this.POOLS.HIRA;
                         if (r > 90) P = this.POOLS.NUM; else if (r > 70) P = this.POOLS.KATA; else if (r > 40) P = this.POOLS.KANJI;
                         P = [...P]; chars.push(P[Math.floor(Math.random() * P.length)]);
@@ -1223,9 +1250,10 @@ const Modules = {
                 return { el, strip, speed, y: Math.random() * chars.length * this.H, total: chars.length * this.H, target: chars.indexOf(ch), stopped: false };
             });
             this.reels.forEach(r => this.draw(r));
-            this.t = 0; this.next = this.gap(q);
+            this.t = 0; this.done = 0;
         },
-        gap(q) { const a = +q.stopMin || 5, b = Math.max(a, +q.stopMax || 10); return a + Math.random() * (b - a); },
+        // k本目（0始まり）が止まる時刻
+        stopAt(q, k) { return (q.stopFirst ?? 10) + k * Math.max(0.5, q.stopEvery ?? 8); },
         draw(r) { r.strip.style.transform = `translateY(-${r.total - r.y}px)`; },
         lock(r) {
             r.stopped = true; r.el.classList.add('locked');
@@ -1235,10 +1263,10 @@ const Modules = {
         update(dt, q) {
             this.t += dt;
             this.reels.forEach(r => { if (!r.stopped) { r.y = (r.y + r.speed * dt) % r.total; this.draw(r); } });
-            if (this.t >= this.next) {
+            while (this.done < this.reels.length && this.t >= this.stopAt(q, this.done)) {
                 const active = this.reels.filter(r => !r.stopped);
                 if (active.length) this.lock(active[Math.floor(Math.random() * active.length)]);
-                this.t = 0; this.next = this.gap(q);
+                this.done++;
             }
             return this.reels.every(r => r.stopped);
         },
@@ -1416,7 +1444,7 @@ const Modules = {
         },
         // 長い画は速く、短い画はゆっくり。全部同時に書き終わる。点の後ろに、画の長さ×trail の光の尾を引く
         draw() {
-            const tr = Math.min(1, this.trail || 0), p = this.p, c = this.ctx, s = this.sc;
+            const tr = Math.min(1, this.trail || 0) * (this.tail ?? 1), p = this.p, c = this.ctx, s = this.sc;
             this.items.forEach(it => it.path.setAttribute('stroke', this.full ? '#fff' : 'none'));
             c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
             if (this.full) return;
@@ -1453,7 +1481,9 @@ const Modules = {
             this.t += dt;
             const sec = +q.sec || 4, wait = Math.max(0, q.wait ?? (q.every ? q.every - sec : 2)), every = sec + wait, c = Math.floor(this.t / every);
             this.trail = Math.floor(c / Math.max(1, Math.round(q.trailEvery ?? 2))) * (q.trailStep ?? 15) / 100;
-            this.p = Math.min(1, (this.t - c * every) / sec);
+            const into = this.t - c * every;
+            this.p = Math.min(1, into / sec);
+            this.tail = into > sec ? Math.max(0, 1 - (into - sec) / 0.45) : 1;   // 書き終わったら0.45秒で尾が点に吸い込まれる
             this.draw();
             return false;
         },
