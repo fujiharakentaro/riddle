@@ -71,31 +71,29 @@ body.host{background:#101030;overflow:hidden}
 .rhead .od{font-size:52px;font-weight:900;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rhead .meta{font-size:28px;font-weight:700;flex:none;color:#555}
 #board{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:calc(18px*var(--k,1));--k:1}
-.sec{display:flex;gap:calc(20px*var(--k));align-items:flex-start}
-.sec .sh{flex:none;width:calc(230px*var(--k));border-radius:22px;padding:calc(12px*var(--k)) 8px;text-align:center;font-weight:900;color:#fff;
-  font-size:calc(34px*var(--k));line-height:1.2;border:4px solid var(--navy)}
+.sec{display:flex;gap:calc(20px*var(--k));align-items:center}
+/* 見出しと答えカードはすべて同じ高さ（--h）。段の中では上下の中心をそろえる */
+.sec,#board{--h:calc(120px*var(--k) + 10px)}
+.sec .sh{flex:none;width:calc(230px*var(--k));height:var(--h);border-radius:22px;padding:0 8px;text-align:center;font-weight:900;color:#fff;
+  font-size:calc(34px*var(--k));line-height:1.2;border:4px solid var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .sec .sh small{display:block;font-size:.62em}
 .sec.s1 .sh{background:var(--gray)}
 .sec.s4 .sh{background:#4a7bd8}
 .sec.s3 .sh{background:var(--mint)}
 .sec.s2 .sh{background:var(--pink)}
-.sec .cards{flex:1;display:flex;flex-wrap:wrap;gap:calc(14px*var(--k));min-width:0}
-.card{background:#fff;border:4px solid var(--navy);border-radius:20px;padding:calc(8px*var(--k)) calc(20px*var(--k)) calc(10px*var(--k));
-  min-width:calc(220px*var(--k));max-width:100%;box-shadow:6px 6px 0 var(--navy)}
-.card .a{font-size:calc(54px*var(--k));font-weight:900;line-height:1.25;display:flex;align-items:center;gap:14px}
+.sec .cards{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:calc(14px*var(--k));min-width:0}
+.card{position:relative;height:var(--h);display:flex;flex-direction:column;justify-content:center;background:#fff;border:4px solid var(--navy);border-radius:20px;
+  padding:0 calc(20px*var(--k));min-width:calc(220px*var(--k));max-width:100%;box-shadow:6px 6px 0 var(--navy)}
+.card .a{font-size:calc(54px*var(--k));font-weight:900;line-height:1.25;display:flex;align-items:center;gap:14px;white-space:nowrap}
 .card .a .n{font-size:.5em;background:var(--navy);color:#fff;border-radius:999px;padding:2px 14px;flex:none}
-.card .nm{font-size:calc(22px*var(--k));font-weight:700;color:#555;margin-top:2px}
+.card .nm{font-size:calc(22px*var(--k));font-weight:700;color:#555;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* めくる前：中身は答えと同じ大きさで場所を取ったまま見えなくし、「？」を重ねる（めくっても大きさ・位置が変わらない） */
-.card.hid,.solo span.hid{position:relative;background:#e9e6f3;box-shadow:6px 6px 0 transparent;border-style:dashed;color:transparent}
+.card.hid{background:#e9e6f3;box-shadow:6px 6px 0 transparent;border-style:dashed;color:transparent}
 .hid *{color:transparent!important;background:transparent!important}
 .hid::after{content:'？';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b5b2c8;font-weight:900;font-size:calc(54px*var(--k))}
-.solo span.hid::after{font-size:calc(30px*var(--k))}
 .s2 .card:not(.hid){background:#ffe3ea}
-.card.new,.solo.new{animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+.card.new{animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
-.solo{display:flex;flex-wrap:wrap;gap:calc(10px*var(--k))}
-.solo span{background:#fff;border:3px solid var(--navy);border-radius:14px;padding:calc(2px*var(--k)) calc(14px*var(--k));font-size:calc(30px*var(--k));font-weight:900}
-.solo span i{font-style:normal;font-size:.6em;color:#777;margin-left:6px}
 .empty{font-size:40px;font-weight:900;color:#888;text-align:center;margin-top:200px}
 
 /* 得点・最終 */
@@ -471,7 +469,7 @@ function initHost(){
       let body;
       if(s.cls==='s1'){
         const open=revealed(s.gs[0]),isNew=open&&cur&&cur.kind==='solo';
-        body=`<div class="solo ${isNew?'new':''}">${s.gs.map(g=>`<span class="${open?'':'hid'}">${esc(g.ans)}<i>${esc(G.players[g.pids[0]].name)}</i></span>`).join('')}</div>`;
+        body=s.gs.map(g=>`<div class="card ${!open?'hid':isNew?'new':''}"><div class="a">${esc(g.ans)}</div><div class="nm">${esc(G.players[g.pids[0]].name)}</div></div>`).join('');
       }else{
         body=s.gs.map(g=>{
           const isNew=cur&&cur.kind==='g'&&cur.ans===g.ans;
@@ -481,7 +479,7 @@ function initHost(){
       return`<div class="sec ${s.cls}"><div class="sh">${s.lab}<small>${s.pt}点</small></div><div class="cards">${body}</div></div>`;
     }).join('');
     // 各段のカードが何行に分かれているか
-    const lines=()=>[...b.querySelectorAll('.cards')].map(c=>new Set([...c.querySelectorAll('.card,.solo>span')].map(e=>e.offsetTop)).size);
+    const lines=()=>[...b.querySelectorAll('.cards')].map(c=>new Set([...c.querySelectorAll('.card')].map(e=>e.offsetTop)).size);
     b.style.paddingTop='0';b.style.setProperty('--k',1);const base=lines();
     const wrapOK=()=>lines().every((n,i)=>n<=base[i]);
     fitK(b,0.4,2.2,wrapOK);
