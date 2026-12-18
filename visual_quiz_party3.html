@@ -65,6 +65,14 @@
         .q-panel-btn { background: linear-gradient(to bottom, #34495e, #2c3e50); padding: 25px 10px; text-align: center; font-size: 28px; font-weight: 900; border-radius: 10px; border: 2px solid #7f8c8d; box-shadow: 0 6px 0 #1a252f, 0 10px 15px rgba(0,0,0,0.5); color: #ecf0f1; text-shadow: 0 2px 4px #000; cursor: pointer; transition: 0.2s; }
         .q-panel-btn:hover { background: linear-gradient(to bottom, #3b5269, #34495e); border-color: var(--text-highlight); color: var(--text-highlight); transform: translateY(-2px); }
         .q-panel-btn.done { opacity: 0.4; }
+        /* ボード：1列3問が縦いっぱいに並ぶ */
+        .board-col { overflow: hidden; }
+        .board-col > div:last-child { flex: 1; min-height: 0; }
+        .board-col .q-panel-btn { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; font-size: clamp(30px, 6vh, 64px); padding: 0; letter-spacing: 2px; }
+        .board-col .q-panel-btn.done { opacity: 1; background: #15191f; border: 2px dashed #3d4650; box-shadow: none; color: #3d4650; text-shadow: none; cursor: pointer; }
+        .board-col .q-panel-btn.done:hover { transform: none; color: #59636e; border-color: #59636e; }
+        .board-col .q-panel-btn .stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-12deg); font-size: clamp(14px, 2.4vh, 24px); font-weight: 900; letter-spacing: 3px; color: #ff6b6b; border: 3px solid #ff6b6b; border-radius: 8px; padding: 4px 12px; white-space: nowrap; background: rgba(21,25,31,0.85); }
+        .col-count { font-size: 12px; font-weight: 900; opacity: .85; margin-top: 4px; }
         .top-right { position: absolute; top: 20px; right: 20px; z-index: 100; display: flex; gap: 10px; }
 
         /* =========================================
@@ -250,7 +258,7 @@ const CONFIG = {
     thinRes: 360,          // 極太から細く：1文字の内部解像度（px）
     baseURL: 'https://fujiharakentaro.github.io/riddle/visual_quiz_party3.html',   // ファイルを直接開いたときにスマホが繋ぐページ
 };
-const KEY_DATA = 'visualQuizParty3_Data', KEY_USED = 'visualQuizParty3_RouletteUsed', KEY_GAME = 'visualQuizParty3_Game', KEY_HOST = 'visualQuizParty3_HostId', KEY_SET = 'visualQuizParty3_Settings';
+const KEY_SHOWN = 'visualQuizParty3_Shown', KEY_DATA = 'visualQuizParty3_Data', KEY_USED = 'visualQuizParty3_RouletteUsed', KEY_GAME = 'visualQuizParty3_Game', KEY_HOST = 'visualQuizParty3_HostId', KEY_SET = 'visualQuizParty3_Settings';
 
 const NEON_COLORS = [['#ffa31a', 'オレンジ'], ['#4cff6a', '緑'], ['#ff3b2f', '赤'], ['#f4f4f4', '白'], ['#ff4fa3', 'ピンク'], ['#36e0ff', '水色']];
 const ALT = { k: 'alt', label: '別解（スマホ解答の判定用。「/」で区切る。空欄でOK）', ph: '例: おんこちしん / オンコチシン', optional: true };
@@ -713,14 +721,18 @@ const App = {
         SYSTEMS.forEach(sys => {
             const g = GAMES[sys];
             const col = document.createElement('div'); col.className = 'board-col';
-            col.innerHTML = `<div class="col-header" style="background:linear-gradient(135deg, ${g.c1}, ${g.c2});">${g.icon}<br>${g.name}</div><div></div>`;
+            const nDone = this.data[sys].filter((q, i) => Score.shown(sys, i)).length;
+            col.innerHTML = `<div class="col-header" style="background:linear-gradient(135deg, ${g.c1}, ${g.c2});">${g.icon}<br>${g.name}${this.data[sys].length ? `<div class="col-count">${nDone} / ${this.data[sys].length} 出題済み</div>` : ''}</div><div></div>`;
             const list = col.lastChild;
             if (this.data[sys].length === 0) {
                 list.innerHTML = '<div style="color:#666; text-align:center; padding:20px; font-weight:bold;">問題なし</div>';
             } else {
                 this.data[sys].forEach((q, i) => {
-                    const btn = document.createElement('div'); btn.className = 'q-panel-btn' + (Score.played(sys, i) ? ' done' : '');
-                    btn.innerText = `Q${i + 1}`;
+                    const done = Score.shown(sys, i);
+                    const btn = document.createElement('div'); btn.className = 'q-panel-btn' + (done ? ' done' : '');
+                    btn.innerHTML = `Q${i + 1}` + (done ? '<span class="stamp">出題済み</span>' : '');
+                    if (done) btn.onclick = () => { if (confirm(`${g.name} Q${i + 1} はもう出題しました。もう一度出しますか？`)) App.nav.toRule(sys, i, 'board'); };
+                    else
                     btn.onclick = () => App.nav.toRule(sys, i, 'board');
                     list.appendChild(btn);
                 });
@@ -945,6 +957,7 @@ const App = {
                     <div class="form-row"><label>参加者（${Object.keys(P).length}人）</label>
                         <div class="plist">${Object.entries(P).map(([id, p]) => `<span>${esc(p.name)}<b onclick="App.settings.kick('${esc(id)}')">×</b></span>`).join('') || '<span class="hint">まだいません</span>'}</div></div>
                     <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button class="btn-action" onclick="Score.resetShown()">「出題済み」マークをリセット</button>
                         <button class="btn-danger" onclick="Score.resetScores()">得点をリセット（参加者は残す）</button>
                         <button class="btn-danger" onclick="Score.resetAll()">参加者も含めて全部リセット</button>
                         <button class="btn-danger" onclick="Net.newId()">参加QRを作り直す</button>
@@ -1029,6 +1042,7 @@ const App = {
                 if (this.mod.onStart) this.mod.onStart(this.q);
                 this.clockOn();
                 Score.open(this.sys, this.idx, this.q);
+                Score.markShown(this.sys, this.idx);
                 this.resume();
             } else if (this.state === 'playing') {
                 this.clockOff();
@@ -1508,6 +1522,13 @@ const Score = {
     save() { store(KEY_GAME, this.G); },
     pts() { return String(App.S.points).split(',').map(x => parseInt(x)).filter(x => !isNaN(x)); },
     played(sys, i) { return this.G.rounds.some(r => r.key === `${sys}:${i}`); },
+    // 出題済みマーク（得点とは別に、スタートした問題に付く）
+    shown(sys, i) { return load(KEY_SHOWN, []).includes(`${sys}:${i}`); },
+    markShown(sys, i) { const a = load(KEY_SHOWN, []), k = `${sys}:${i}`; if (!a.includes(k)) { a.push(k); store(KEY_SHOWN, a); } },
+    resetShown() {
+        if (!confirm('ボードの「出題済み」マークをすべて消します（得点は残ります）。よいですか？')) return;
+        store(KEY_SHOWN, []); App.renderBoard(); alert('出題済みマークを消しました');
+    },
     open(sys, idx, q) {
         this.cur = { key: `${sys}:${idx}`, id: uid(6), sys, idx, title: `${GAMES[sys].icon} ${GAMES[sys].name}　Q${idx + 1}`, answer: GAMES[sys].answer(q), acc: acceptedOf(sys, q), open: true, subs: {} };
         this.badge(); Net.broadcast();
@@ -1605,7 +1626,7 @@ const Score = {
     },
     resetAll() {
         if (!confirm('参加者・解答・得点をすべて消します。スマホは参加し直しになります。よいですか？')) return;
-        this.G = { players: {}, rounds: [] }; this.cur = null; this.last = null; this.save(); store(KEY_USED, []); Net.forgetAll(); App.renderBoard(); App.settings.renderNet(); this.renderPlayers();
+        this.G = { players: {}, rounds: [] }; this.cur = null; this.last = null; this.save(); store(KEY_USED, []); store(KEY_SHOWN, []); Net.forgetAll(); App.renderBoard(); App.settings.renderNet(); this.renderPlayers();
     },
 };
 document.addEventListener('click', e => {
