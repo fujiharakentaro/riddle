@@ -115,7 +115,14 @@
         .speed-bar:not(.collapsed) { bottom: 100px; background: rgba(20,22,28,0.95); }
         #answer-banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70; display: none; background: linear-gradient(135deg, #feca57, #ff9f43); color: #2d3436; font-size: 36px; font-weight: 900; padding: 6px 40px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.7); white-space: nowrap; animation: fadeIn 0.3s ease; }
         #sub-badge { display: none !important; position: absolute; top: 24px; left: 170px; z-index: 65; font-size: 20px; font-weight: 900; color: #fff; background: rgba(255,255,255,0.1); border: 1px solid #555; padding: 6px 16px; border-radius: 30px; }
-        #timeup { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-5deg); z-index: 66; font-size: 150px; font-weight: 900; color: #fff; background: #d63031; padding: 10px 60px; border-radius: 30px; border: 6px solid #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.8); pointer-events: none; }
+        #timeup { position: absolute; inset: 0; z-index: 66; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+        #timeup.hidden { display: none; }
+        #timeup .tu-line { width: 0; height: 2px; background: linear-gradient(90deg, transparent, #ff6b6b, transparent); animation: tuLine .7s .15s ease-out forwards; }
+        #timeup .tu-main { font-family: 'Roboto Condensed', 'Helvetica Neue', sans-serif; font-weight: 700; font-size: 22vh; line-height: 1; color: #fff; letter-spacing: .06em; margin: 3vh 0 2vh; text-shadow: 0 0 18px rgba(255,107,107,.9), 0 0 60px rgba(255,107,107,.55); animation: tuIn .55s cubic-bezier(.2,1.4,.4,1) both; }
+        #timeup .tu-sub { font-size: 3.2vh; font-weight: 900; color: #b2bec3; letter-spacing: .5em; padding-left: .5em; opacity: 0; animation: tuFade .5s .45s forwards; }
+        @keyframes tuIn { 0% { opacity: 0; transform: scale(1.6); letter-spacing: .4em; filter: blur(8px); } 100% { opacity: 1; transform: none; letter-spacing: .06em; filter: none; } }
+        @keyframes tuLine { to { width: min(900px, 80vw); } }
+        @keyframes tuFade { to { opacity: 1; } }
         #sub-badge b { color: var(--text-highlight); font-size: 26px; }
         /* 残り時間（リング） */
         #tmr { position: absolute; top: 12px; right: 22px; z-index: 66; width: 132px; height: 132px; filter: drop-shadow(0 8px 20px rgba(0,0,0,0.6)); }
@@ -417,7 +424,7 @@ const HOST_ID = new URLSearchParams(location.search).get('host');
         <div id="tmr"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="tmr-fg" cx="60" cy="60" r="52"/></svg><div class="lab"><small id="tmr-lab">残り</small><b id="tmr-n">60</b></div></div>
         <div id="cdown"></div>
         <div id="timeup-bg" class="hidden"></div>
-        <div id="timeup" class="hidden">TIME UP!</div>
+        <div id="timeup" class="hidden"><div class="tu-line"></div><div class="tu-main">TIME UP</div><div class="tu-line"></div><div class="tu-sub" style="margin-top:3vh;">解答を締め切りました</div></div>
         <div id="answer-banner"></div>
         <div id="stage"></div>
         <div id="game-cover">STANDBY...</div>
