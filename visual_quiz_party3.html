@@ -107,9 +107,28 @@
         .speed-bar input { width: 90px; padding: 6px 8px; font-size: 15px; }
         .speed-bar.collapsed label, .speed-bar.collapsed #btn-speed-save { display: none; }
         #answer-banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70; display: none; background: linear-gradient(135deg, #feca57, #ff9f43); color: #2d3436; font-size: 36px; font-weight: 900; padding: 6px 40px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.7); white-space: nowrap; animation: fadeIn 0.3s ease; }
-        #sub-badge { position: absolute; top: 22px; right: 24px; z-index: 65; font-size: 20px; font-weight: 900; color: #fff; background: rgba(255,255,255,0.1); border: 1px solid #555; padding: 6px 16px; border-radius: 30px; }
+        #sub-badge { position: absolute; top: 24px; left: 170px; z-index: 65; font-size: 20px; font-weight: 900; color: #fff; background: rgba(255,255,255,0.1); border: 1px solid #555; padding: 6px 16px; border-radius: 30px; }
         #timeup { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-5deg); z-index: 66; font-size: 150px; font-weight: 900; color: #fff; background: #d63031; padding: 10px 60px; border-radius: 30px; border: 6px solid #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.8); pointer-events: none; }
         #sub-badge b { color: var(--text-highlight); font-size: 26px; }
+        /* 残り時間（リング） */
+        #tmr { position: absolute; top: 12px; right: 22px; z-index: 66; width: 132px; height: 132px; filter: drop-shadow(0 8px 20px rgba(0,0,0,0.6)); }
+        #tmr svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        #tmr .bg { fill: rgba(11,12,16,0.88); stroke: rgba(255,255,255,0.12); stroke-width: 10; }
+        #tmr .fg { fill: none; stroke: var(--tc, #66fcf1); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .12s linear, stroke .3s; }
+        #tmr .lab { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; line-height: 1; }
+        #tmr .lab small { font-size: 13px; font-weight: 900; color: #b2bec3; letter-spacing: 2px; margin-bottom: 4px; }
+        #tmr .lab b { font-family: 'Roboto Condensed', 'Helvetica Neue', sans-serif; font-size: 54px; font-weight: 700; color: var(--tc, #fff); font-variant-numeric: tabular-nums; }
+        #tmr.low { animation: tmrPulse 1s ease-in-out infinite; }
+        @keyframes tmrPulse { 50% { transform: scale(1.08); } }
+        #tmr.idle .lab small { color: #feca57; }
+        /* スタート前のカウントダウン */
+        #cdown { position: absolute; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); pointer-events: none; }
+        #cdown b { font-family: 'Roboto Condensed', 'Helvetica Neue', sans-serif; font-size: 34vh; font-weight: 700; color: #fff; text-shadow: 0 0 40px rgba(102,252,241,0.8), 0 10px 30px rgba(0,0,0,0.8); animation: cdPop .9s ease-out both; }
+        @keyframes cdPop { 0% { opacity: 0; transform: scale(1.8); } 25% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(0.85); } }
+        /* ルール説明：ボタンと重ならないように縦に並べる */
+        #screen-rule.active { justify-content: center; gap: 26px; padding: 70px 0 24px; box-sizing: border-box; }
+        #screen-rule .rule-card { max-height: calc(100vh - 210px); overflow-y: auto; }
+        #screen-rule .game-controls { position: static; transform: none; }
         .stage-cv { display: block; }
 
         /* ---- ルーレット ---- */
@@ -384,6 +403,8 @@ const HOST_ID = new URLSearchParams(location.search).get('host');
         <button class="btn-back" id="btn-game-back" onclick="App.nav.backFromGame()">◀ ボード</button>
         <div class="game-title" id="game-title"></div>
         <div id="sub-badge" class="hidden"></div>
+        <div id="tmr"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="tmr-fg" cx="60" cy="60" r="52"/></svg><div class="lab"><small id="tmr-lab">残り</small><b id="tmr-n">60</b></div></div>
+        <div id="cdown"></div>
         <div id="timeup" class="hidden">TIME UP!</div>
         <div id="answer-banner"></div>
         <div id="stage"></div>
@@ -647,7 +668,7 @@ const App = {
             $('rule-score').innerText = `⏱ 制限時間 ${App.play.limit()}秒　📱 答えはスマホから送信（1問1回）\n正解者の中で早い順に ${Score.pts().join('・')}点、それ以降は${App.S.rest}点`;
             this.switch('screen-rule');
         },
-        ruleToGame() { if (this.rulePick) this.toGame(this.rulePick.sys, this.rulePick.idx, this.rulePick.from); },
+        ruleToGame() { if (this.rulePick) { this.toGame(this.rulePick.sys, this.rulePick.idx, this.rulePick.from); App.play.countdown(); } },
         backFromRule() { if (this.rulePick && this.rulePick.from === 'board') this.toBoard(); else this.toRoulette(); },
         toResult() { if (!Score.last) return; this.switch('screen-result'); Score.renderResult(); Net.broadcast(); },
         backFromResult() { if (this.from === 'roulette') this.toRoulette(); else this.toBoard(); },
@@ -976,10 +997,38 @@ const App = {
             if (this.mod.replay) this.setBtn('🔁 もう一度 (Space)', 'linear-gradient(135deg, #0984e3, #00cec9)');
             else this.setBtn('解答受付中…', '#555');
         },
+        // 3・2・1 のあと自動でスタート
+        countdown() {
+            if (this.state !== 'idle') return;
+            const el = $('cdown'); let n = 3;
+            this.cd = true; $('btn-play').disabled = true;
+            $('game-cover').innerText = '';   // STANDBY の文字とカウントが重ならないように
+            const step = () => {
+                if (!this.cd) return;
+                if (n === 0) { el.style.display = 'none'; el.innerHTML = ''; this.cd = false; $('btn-play').disabled = false; if (this.state === 'idle') this.toggle(); return; }
+                el.style.display = 'flex'; el.innerHTML = `<b>${n}</b>`; n--;
+                this.cdT = setTimeout(step, 900);
+            };
+            step();
+        },
+        stopCountdown() { this.cd = false; clearTimeout(this.cdT); $('cdown').style.display = 'none'; $('cdown').innerHTML = ''; $('btn-play').disabled = false; },
         // 100ミリ秒ごと：制限時間のチェックと残り秒数の表示
         tick() {
             if (this.clock && this.elapsed() >= this.limit()) this.timeUp();
             if (Score.cur) Score.badge();
+            this.drawTimer();
+        },
+        drawTimer() {
+            if (!this.mod || !$('screen-game').classList.contains('active')) return;
+            const L = this.limit(), rm = this.state === 'idle' ? L : this.remain(), C = 2 * Math.PI * 52;
+            const fg = $('tmr-fg'), box = $('tmr');
+            fg.style.strokeDasharray = C; fg.style.strokeDashoffset = C * (1 - rm / L);
+            const col = rm <= 10 ? '#ff6b6b' : rm <= 20 ? '#feca57' : '#66fcf1';
+            box.style.setProperty('--tc', col);
+            box.classList.toggle('low', this.clock && rm <= 10);
+            box.classList.toggle('idle', this.state === 'idle');
+            $('tmr-n').innerText = Math.ceil(rm);
+            $('tmr-lab').innerText = this.state === 'idle' ? '制限時間' : (rm <= 0 ? 'TIME UP' : '残り');
         },
         timeUp() {
             this.tAcc = this.limit(); this.clock = false;
@@ -1004,6 +1053,7 @@ const App = {
             if (Score.last) $('btn-result').classList.remove('hidden');
         },
         stop() {
+            this.stopCountdown && this.stopCountdown();
             this.state = 'idle'; this.clock = false;
             cancelAnimationFrame(this.raf);
             if (this.mod && this.mod.teardown) this.mod.teardown();
@@ -1401,7 +1451,7 @@ const Score = {
         const b = $('sub-badge'), r = this.cur;
         if (!r) { b.classList.add('hidden'); return; }
         b.classList.remove('hidden');
-        b.innerHTML = `${r.open ? `⏱ 残り <b>${Math.ceil(App.play.remain())}</b>秒` : '⏱ TIME UP'}　📱 送信 <b>${Object.keys(r.subs).length}</b> / ${Object.keys(this.G.players).length}人`;
+        b.innerHTML = `📱 送信 <b>${Object.keys(r.subs).length}</b> / ${Object.keys(this.G.players).length}人`;
     },
     renderPlayers() {
         const ids = Object.keys(this.G.players);
@@ -1743,6 +1793,7 @@ if (!HOST_ID) {
             if (App.roulette.phase === 'title') App.roulette.start(); return;
         }
         if (e.code !== 'Space' || !$('screen-game').classList.contains('active')) return;
+        if (App.play.cd) { e.preventDefault(); return; }
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
         e.preventDefault();
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
