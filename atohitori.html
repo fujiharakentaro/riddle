@@ -441,7 +441,13 @@ function initHost(){
     const el=$('#qOdai');let f=150;el.style.fontSize=f+'px';
     while((el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)&&f>40){f-=6;el.style.fontSize=f+'px'}
   }
-  function fitK(el,min){let k=1;el.style.setProperty('--k',k);while(el.scrollHeight>el.clientHeight+2&&k>min){k-=0.04;el.style.setProperty('--k',k.toFixed(2))}}
+  // 大きめから始めて、はみ出さなくなるまで縮める。余ったら上下の真ん中に寄せる
+  function fitK(el,min,max){
+    el.style.paddingTop='0';let k=max;el.style.setProperty('--k',k);
+    while((el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)&&k>min){k-=0.04;el.style.setProperty('--k',k.toFixed(2))}
+    const f=el.firstElementChild,l=el.lastElementChild;
+    if(f&&l){const h=l.offsetTop+l.offsetHeight-f.offsetTop,pad=Math.max(0,(el.clientHeight-h)/2);el.style.paddingTop=pad+'px'}
+  }
 
   function renderBoard(){
     $('#rNo').textContent='第'+G.round+'問';$('#rOdai').textContent=G.odai;
@@ -471,7 +477,7 @@ function initHost(){
       }
       return`<div class="sec ${s.cls}"><div class="sh">${s.lab}<small>${s.pt}点</small></div><div class="cards">${body}</div></div>`;
     }).join('');
-    fitK(b,0.4);
+    fitK(b,0.4,2.2);
   }
   function renderScore(fin){
     const sc=$('#s-score');sc.classList.toggle('fin',!!fin);
@@ -486,7 +492,7 @@ function initHost(){
       const ad=!fin&&h?`<span class="an">${esc(h.ans[x.pid]||'—')}</span><span class="ad p${h.pts[x.pid]||0}">+${h.pts[x.pid]||0}</span>`:'';
       return`<div class="row ${fin?g:''}"><span class="rk">${x.rank}位</span><span class="nm">${esc(x.name)}</span>${ad}<span class="tot">${x.tot}点</span></div>`;
     }).join('');
-    fitK(el,0.45);
+    fitK(el,0.45,1.5);
   }
   function renderCtl(){
     const ph=G.phase,c=$('#ctlBtns');
