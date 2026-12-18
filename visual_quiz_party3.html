@@ -106,6 +106,7 @@
         .speed-bar label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-muted); max-width: 150px; }
         .speed-bar input { width: 90px; padding: 6px 8px; font-size: 15px; }
         .speed-bar.collapsed label, .speed-bar.collapsed #btn-speed-save { display: none; }
+        .speed-bar:not(.collapsed) { bottom: 100px; background: rgba(20,22,28,0.95); }
         #answer-banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70; display: none; background: linear-gradient(135deg, #feca57, #ff9f43); color: #2d3436; font-size: 36px; font-weight: 900; padding: 6px 40px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.7); white-space: nowrap; animation: fadeIn 0.3s ease; }
         #sub-badge { position: absolute; top: 24px; left: 170px; z-index: 65; font-size: 20px; font-weight: 900; color: #fff; background: rgba(255,255,255,0.1); border: 1px solid #555; padding: 6px 16px; border-radius: 30px; }
         #timeup { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-5deg); z-index: 66; font-size: 150px; font-weight: 900; color: #fff; background: #d63031; padding: 10px 60px; border-radius: 30px; border: 6px solid #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.8); pointer-events: none; }
@@ -309,7 +310,7 @@ const GAMES = {
         fields: [{ k: 'text', label: '熟語（答え）', ph: '例: 漢字' }, ALT],
         params: [
             { k: 'sec', label: '1回で全部の画を書き終わるまでの秒数', short: '書く速さ(秒)', def: 4, min: 0.2, step: 0.1 },
-            { k: 'every', label: '何秒に1回書くか（書き始めから次の書き始めまで）', short: '間隔(秒)', def: 6, min: 0.5, step: 0.5 },
+            { k: 'wait', label: '書き終わってから、次に書き始めるまでの秒数', short: '次まで(秒)', def: 2, min: 0, step: 0.5 },
             { k: 'trailEvery', label: '何回書くごとに残像が伸びるか', short: '伸びる回数', def: 2, min: 1, step: 1 },
             { k: 'trailStep', label: '1回で伸びる残像の長さ（画の長さに対する%）', short: '伸び(%)', def: 15, min: 1, max: 100, step: 1 },
         ],
@@ -411,10 +412,11 @@ const HOST_ID = new URLSearchParams(location.search).get('host');
         <div id="game-cover">STANDBY...</div>
         <div class="game-controls">
             <button class="btn-primary" id="btn-play" onclick="App.play.toggle()">▶ スタート (Space)</button>
-            <button class="btn-success" style="padding:15px 30px; font-size:18px;" onclick="App.play.reveal()">👁 正解を出す</button>
-            <button class="btn-gold hidden" id="btn-result" onclick="App.nav.toResult()">📊 結果発表</button>
-            <button class="btn-action" style="padding:15px 20px; font-size:15px;" onclick="App.play.reset(true)">🔄 最初に戻す</button>
+            <button class="btn-action hidden" id="btn-close" style="padding:15px 26px; font-size:17px; background:#6c5ce7;" onclick="App.play.timeUp()">⏭ 全員送信済み：締め切る</button>
+            <button class="btn-success hidden" id="btn-reveal" style="padding:18px 50px; font-size:24px;" onclick="App.play.reveal()">👁 正解発表 (Space)</button>
+            <button class="btn-gold hidden" id="btn-result" style="padding:18px 50px; font-size:24px;" onclick="App.nav.toResult()">🏆 正解者発表 (Space)</button>
         </div>
+        <button class="btn-action" id="btn-reset" style="position:absolute; left:20px; bottom:24px; z-index:50; opacity:.55;" onclick="App.play.reset(true)">🔄 最初からやり直す</button>
         <div class="speed-bar collapsed" id="speed-bar"></div>
     </div>
 
@@ -947,11 +949,32 @@ const App = {
             const cover = $('game-cover');
             cover.style.display = GAMES[this.sys].standby ? 'flex' : 'none';
             cover.innerText = 'STANDBY...';
+            this.state = 'idle';
             this.setBtn('▶ スタート (Space)', 'linear-gradient(135deg, #e17055, #d63031)');
             $('stage').innerHTML = '';
             this.mod.setup(this.q, $('stage'));
         },
-        setBtn(text, bg) { const b = $('btn-play'); b.innerText = text; b.style.background = bg; },
+        setBtn(text, bg) { const b = $('btn-play'); b.innerText = text; b.style.background = bg; this.ui(); },
+        // 今の段階で必要なボタンだけ出す：スタート →（一時停止）→ TIME UP → 正解発表 → 正解者発表
+        ui() {
+            const s = this.state, show = (id, on) => $(id).classList.toggle('hidden', !on);
+            const playVisible = !this.cd && (s === 'idle' || s === 'playing' || s === 'paused');
+            const bp = $('btn-play');
+            bp.className = s === 'playing' ? 'btn-action' : 'btn-primary';
+            show('btn-play', playVisible);
+            bp.style.padding = s === 'playing' ? '12px 20px' : ''; bp.style.fontSize = s === 'playing' ? '15px' : '';
+            const r = Score.cur, np = Object.keys(Score.G.players).length;
+            show('btn-close', !!(r && r.open && np && Object.keys(r.subs).length >= np && this.clock));
+            show('btn-reveal', s === 'timeup');
+            show('btn-result', s === 'revealed' && !!Score.last);
+        },
+        // Space：段階に合わせて次へ
+        space() {
+            if (this.cd) return;
+            if (this.state === 'timeup') return this.reveal();
+            if (this.state === 'revealed') { if (Score.last) App.nav.toResult(); return; }
+            this.toggle();
+        },
         toggle() {
             const cover = $('game-cover');
             if (this.state === 'idle') {
@@ -994,18 +1017,17 @@ const App = {
         finish() {
             this.state = 'done';
             cancelAnimationFrame(this.raf);
-            if (this.mod.replay) this.setBtn('🔁 もう一度 (Space)', 'linear-gradient(135deg, #0984e3, #00cec9)');
-            else this.setBtn('解答受付中…', '#555');
+            this.ui();
         },
         // 3・2・1 のあと自動でスタート
         countdown() {
             if (this.state !== 'idle') return;
             const el = $('cdown'); let n = 3;
-            this.cd = true; $('btn-play').disabled = true;
+            this.cd = true; $('btn-play').disabled = true; this.ui();
             $('game-cover').innerText = '';   // STANDBY の文字とカウントが重ならないように
             const step = () => {
                 if (!this.cd) return;
-                if (n === 0) { el.style.display = 'none'; el.innerHTML = ''; this.cd = false; $('btn-play').disabled = false; if (this.state === 'idle') this.toggle(); return; }
+                if (n === 0) { el.style.display = 'none'; el.innerHTML = ''; this.cd = false; $('btn-play').disabled = false; if (this.state === 'idle') this.toggle(); else this.ui(); return; }
                 el.style.display = 'flex'; el.innerHTML = `<b>${n}</b>`; n--;
                 this.cdT = setTimeout(step, 900);
             };
@@ -1017,10 +1039,11 @@ const App = {
             if (this.clock && this.elapsed() >= this.limit()) this.timeUp();
             if (Score.cur) Score.badge();
             this.drawTimer();
+            if (this.mod && $('screen-game').classList.contains('active')) this.ui();
         },
         drawTimer() {
             if (!this.mod || !$('screen-game').classList.contains('active')) return;
-            const L = this.limit(), rm = this.state === 'idle' ? L : this.remain(), C = 2 * Math.PI * 52;
+            const L = this.limit(), rm = this.state === 'idle' ? L : (this.state === 'timeup' || this.state === 'revealed') ? 0 : this.remain(), C = 2 * Math.PI * 52;
             const fg = $('tmr-fg'), box = $('tmr');
             fg.style.strokeDasharray = C; fg.style.strokeDashoffset = C * (1 - rm / L);
             const col = rm <= 10 ? '#ff6b6b' : rm <= 20 ? '#feca57' : '#66fcf1';
@@ -1031,26 +1054,26 @@ const App = {
             $('tmr-lab').innerText = this.state === 'idle' ? '制限時間' : (rm <= 0 ? 'TIME UP' : '残り');
         },
         timeUp() {
-            this.tAcc = this.limit(); this.clock = false;
+            if (!this.clock && this.state !== 'paused') return;
+            this.tAcc = Math.min(this.limit(), this.elapsed()); this.clock = false;
             this.state = 'timeup'; cancelAnimationFrame(this.raf);
             $('game-cover').style.display = 'none';
-            this.setBtn('TIME UP', '#555');
             $('timeup').classList.remove('hidden');
             Score.lock();
+            this.ui();
         },
         reveal() {
             if (!this.mod) return;
             $('game-cover').style.display = 'none';
             this.clockOff();
             this.state = 'revealed'; cancelAnimationFrame(this.raf);
-            this.setBtn('完了', '#555');
             $('timeup').classList.add('hidden');
             this.mod.reveal(this.q);
             const b = $('answer-banner');
             b.innerText = `正解：${GAMES[this.sys].answer(this.q)}`;
             b.style.display = 'block';
             Score.close();
-            if (Score.last) $('btn-result').classList.remove('hidden');
+            this.ui();
         },
         stop() {
             this.stopCountdown && this.stopCountdown();
@@ -1392,7 +1415,7 @@ const Modules = {
         // n秒に1回、自動で書く。何回かごとに残像が伸びる
         update(dt, q) {
             this.t += dt;
-            const sec = +q.sec || 4, every = Math.max(sec, +q.every || 6), c = Math.floor(this.t / every);
+            const sec = +q.sec || 4, wait = Math.max(0, q.wait ?? (q.every ? q.every - sec : 2)), every = sec + wait, c = Math.floor(this.t / every);
             this.trail = Math.floor(c / Math.max(1, Math.round(q.trailEvery ?? 2))) * (q.trailStep ?? 15) / 100;
             this.p = Math.min(1, (this.t - c * every) / sec);
             this.draw();
@@ -1794,6 +1817,9 @@ if (!HOST_ID) {
         }
         if (e.code !== 'Space' || !$('screen-game').classList.contains('active')) return;
         if (App.play.cd) { e.preventDefault(); return; }
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        App.play.space(); return;
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
         e.preventDefault();
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
