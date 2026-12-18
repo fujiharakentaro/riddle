@@ -285,10 +285,15 @@ const GAMES = {
         answer: q => q.text, label: q => q.text,
     },
     stroke: {
-        rule: '熟語のすべての画が、同時に書かれます。\n線は残らず、筆の「点」の動きだけが見えます。\n書かれている熟語を当ててください！',
-        name: '一斉筆順', icon: '✍️', c1: '#a29bfe', c2: '#6c5ce7', replayNote: true,
+        rule: '熟語のすべての画が、同時に書かれます。\n最初は筆の「点」の動きだけ。何度も書かれるうちに、点の後ろの残像がだんだん長くなります。\n書かれている熟語を当ててください！',
+        name: '一斉筆順', icon: '✍️', c1: '#a29bfe', c2: '#6c5ce7',
         fields: [{ k: 'text', label: '熟語（答え）', ph: '例: 漢字' }, ALT],
-        params: [{ k: 'sec', label: '全部の画を書き終わるまでの秒数（書き終わったら Space で「もう一度」）', short: '書き終わり(秒)', def: 4, min: 0.2, step: 0.1 }],
+        params: [
+            { k: 'sec', label: '1回で全部の画を書き終わるまでの秒数', short: '書く速さ(秒)', def: 4, min: 0.2, step: 0.1 },
+            { k: 'every', label: '何秒に1回書くか（書き始めから次の書き始めまで）', short: '間隔(秒)', def: 6, min: 0.5, step: 0.5 },
+            { k: 'trailEvery', label: '何回書くごとに残像が伸びるか', short: '伸びる回数', def: 2, min: 1, step: 1 },
+            { k: 'trailStep', label: '1回で伸びる残像の長さ（画の長さに対する%）', short: '伸び(%)', def: 15, min: 1, max: 100, step: 1 },
+        ],
         answer: q => q.text, label: q => q.text,
         note: '保存するときに KanjiVG から筆順データを取得します（インターネット接続が必要）。取得したデータは問題と一緒に保存されるので、本番はオフラインでも動きます。',
     },
@@ -1297,7 +1302,6 @@ const Modules = {
 
     // ---------- 一斉筆順（パーティ2） ----------
     stroke: {
-        replay: true,
         setup(q, st) {
             const strokes = q.strokes || [];
             const n = Math.max(1, strokes.length), { w, h } = App.utils.stageSize();
@@ -1320,25 +1324,31 @@ const Modules = {
                 path.parentNode.appendChild(dot);
                 return { path, dot, len: path.getTotalLength() };
             });
-            this.p = 0;
+            this.p = 0; this.t = 0; this.trail = 0; this.full = false;
             this.draw();
         },
+        // 長い画は速く、短い画はゆっくり。全部同時に書き終わる。点の後ろに、画の長さ×trail の残像を引く
         draw() {
-            this.items.forEach(it => {   // 長い画は速く、短い画はゆっくり。全部同時に書き終わり、点は終点に残る
-                const pt = it.path.getPointAtLength(it.len * this.p);
+            const tr = Math.min(1, this.trail || 0), p = this.p;
+            this.items.forEach(it => {
+                const pt = it.path.getPointAtLength(it.len * p);
                 it.dot.setAttribute('cx', pt.x); it.dot.setAttribute('cy', pt.y);
+                const a = Math.max(0, p - tr) * it.len, b = p * it.len;
+                if (this.full) { it.path.setAttribute('stroke', '#fff'); it.path.style.strokeDasharray = ''; it.path.style.strokeDashoffset = ''; }
+                else if (b - a > 0.01) { it.path.setAttribute('stroke', 'rgba(255,255,255,0.9)'); it.path.style.strokeDasharray = `${b - a} ${it.len + 10}`; it.path.style.strokeDashoffset = `${-a}`; }
+                else it.path.setAttribute('stroke', 'none');
             });
         },
-        restart() { this.p = 0; this.draw(); },   // 「もう一度」：時間はそのまま、もう一度書く
+        // n秒に1回、自動で書く。何回かごとに残像が伸びる
         update(dt, q) {
-            this.p = Math.min(1, this.p + dt / (q.sec || 4));
+            this.t += dt;
+            const sec = +q.sec || 4, every = Math.max(sec, +q.every || 6), c = Math.floor(this.t / every);
+            this.trail = Math.floor(c / Math.max(1, Math.round(q.trailEvery ?? 2))) * (q.trailStep ?? 15) / 100;
+            this.p = Math.min(1, (this.t - c * every) / sec);
             this.draw();
-            return this.p >= 1;
+            return false;
         },
-        reveal() {
-            this.p = 1; this.draw();
-            this.items.forEach(it => it.path.setAttribute('stroke', '#fff'));
-        },
+        reveal() { this.p = 1; this.full = true; this.draw(); },
     },
 };
 
