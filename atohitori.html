@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>あとひとり</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN',sans-serif;color:#1d1d3a}
+:root{--navy:#1d1d3a;--pink:#ff4f7b;--yel:#ffd23f;--cream:#fff6dc;--mint:#2ec4a6;--gray:#9a98b0}
+.hidden{display:none!important}
+
+/* ================= 会場（PC） ================= */
+body.host{background:#101030;overflow:hidden}
+#stageWrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{width:1920px;height:1080px;position:relative;flex:none;overflow:hidden;background:var(--cream);
+  background-image:radial-gradient(#f2d98f 3px,transparent 3.5px);background-size:44px 44px}
+.scr{position:absolute;inset:0;display:none;flex-direction:column}
+.scr.on{display:flex}
+.logo{font-weight:900;letter-spacing:.02em;line-height:1}
+.logo .p{color:var(--pink)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start;overflow:hidden}
+.chip{background:#fff;border:3px solid var(--navy);border-radius:999px;padding:4px 18px;font-size:26px;font-weight:700}
+.chip.off{opacity:.35}
+.chip.done{background:var(--yel)}
+.qrbox{background:#fff;padding:22px;border:5px solid var(--navy);border-radius:28px;box-shadow:10px 10px 0 var(--navy)}
+.qrbox canvas,.qrbox img{display:block}
+.ptab{display:flex;gap:16px}
+.ptab div{flex:1;background:#fff;border:4px solid var(--navy);border-radius:20px;text-align:center;padding:10px 6px;font-weight:900}
+.ptab div small{display:block;font-size:.5em;font-weight:700}
+.ptab .best{background:var(--pink);color:#fff;transform:scale(1.08)}
+
+/* タイトル */
+#s-title{flex-direction:row;padding:70px 80px;gap:70px}
+#s-title .lt{flex:1;display:flex;flex-direction:column;min-width:0}
+#s-title .logo{font-size:170px}
+#s-title .sub{font-size:46px;font-weight:900;margin:26px 0 34px}
+#s-title .sub b{color:var(--pink)}
+#s-title .ptab{font-size:44px;margin-bottom:40px}
+#s-title .plh{font-size:34px;font-weight:900;margin-bottom:14px}
+#s-title .plh b{font-size:52px;color:var(--pink)}
+#s-title .rt{width:560px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#s-title .cap{font-size:38px;font-weight:900;margin-top:34px}
+#s-title .url{font-size:16px;color:#777;margin-top:10px;word-break:break-all;text-align:center}
+
+/* 出題 */
+#s-q{padding:56px 80px 50px;align-items:center}
+#s-q .qno{font-size:46px;font-weight:900;background:var(--navy);color:#fff;padding:6px 40px;border-radius:999px}
+#s-q .odai{flex:1;width:100%;margin:36px 0;background:#fff;border:6px solid var(--navy);border-radius:40px;box-shadow:14px 14px 0 var(--navy);
+  display:flex;align-items:center;justify-content:center;text-align:center;padding:30px 60px;font-weight:900;line-height:1.3;word-break:break-word}
+#s-q .bot{width:100%;display:flex;align-items:center;gap:50px}
+#s-q .timer{width:230px;height:230px;border-radius:50%;background:var(--pink);color:#fff;border:6px solid var(--navy);
+  display:flex;align-items:center;justify-content:center;font-size:110px;font-weight:900;flex:none}
+#s-q .timer.up{font-size:52px;background:var(--navy)}
+#s-q .cnt{font-size:40px;font-weight:900;flex:none;width:300px}
+#s-q .cnt b{font-size:76px;color:var(--pink)}
+#s-q .chips{flex:1;max-height:230px}
+#s-q .chip{font-size:22px;padding:2px 14px}
+
+/* 発表 */
+#s-rev{padding:34px 50px 40px}
+.rhead{display:flex;align-items:center;gap:26px;margin-bottom:22px}
+.rhead .qno{font-size:32px;font-weight:900;background:var(--navy);color:#fff;padding:4px 26px;border-radius:999px;flex:none}
+.rhead .od{font-size:52px;font-weight:900;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rhead .meta{font-size:28px;font-weight:700;flex:none;color:#555}
+#board{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:calc(18px*var(--k,1));--k:1}
+.sec{display:flex;gap:calc(20px*var(--k));align-items:flex-start}
+.sec .sh{flex:none;width:calc(230px*var(--k));border-radius:22px;padding:calc(12px*var(--k)) 8px;text-align:center;font-weight:900;color:#fff;
+  font-size:calc(34px*var(--k));line-height:1.2;border:4px solid var(--navy)}
+.sec .sh small{display:block;font-size:.62em}
+.sec.s1 .sh{background:var(--gray)}
+.sec.s4 .sh{background:#4a7bd8}
+.sec.s3 .sh{background:var(--mint)}
+.sec.s2 .sh{background:var(--pink)}
+.sec .cards{flex:1;display:flex;flex-wrap:wrap;gap:calc(14px*var(--k));min-width:0}
+.card{background:#fff;border:4px solid var(--navy);border-radius:20px;padding:calc(8px*var(--k)) calc(20px*var(--k)) calc(10px*var(--k));
+  min-width:calc(220px*var(--k));max-width:100%;box-shadow:6px 6px 0 var(--navy)}
+.card .a{font-size:calc(54px*var(--k));font-weight:900;line-height:1.25;display:flex;align-items:center;gap:14px}
+.card .a .n{font-size:.5em;background:var(--navy);color:#fff;border-radius:999px;padding:2px 14px;flex:none}
+.card .nm{font-size:calc(22px*var(--k));font-weight:700;color:#555;margin-top:2px}
+.card.hid{background:#e9e6f3;color:#b5b2c8;box-shadow:none;border-style:dashed;display:flex;align-items:center;justify-content:center}
+.card.hid .a{justify-content:center}
+.s2 .card:not(.hid){background:#ffe3ea}
+.card.new,.solo.new{animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.solo{display:flex;flex-wrap:wrap;gap:calc(10px*var(--k))}
+.solo span{background:#fff;border:3px solid var(--navy);border-radius:14px;padding:calc(2px*var(--k)) calc(14px*var(--k));font-size:calc(30px*var(--k));font-weight:900}
+.solo span i{font-style:normal;font-size:.6em;color:#777;margin-left:6px}
+.empty{font-size:40px;font-weight:900;color:#888;text-align:center;margin-top:200px}
+
+/* 得点・最終 */
+#s-score{padding:40px 60px}
+#s-score .tt{font-size:60px;font-weight:900;text-align:center;margin-bottom:24px}
+#s-score .tt small{font-size:.55em;display:block;color:#555}
+#rows{flex:1;overflow:hidden;display:grid;gap:calc(10px*var(--k)) 40px;align-content:start;--k:1}
+.row{display:flex;align-items:center;gap:calc(18px*var(--k));background:#fff;border:3px solid var(--navy);border-radius:16px;padding:calc(6px*var(--k)) calc(18px*var(--k));font-size:calc(34px*var(--k));font-weight:900}
+.row .rk{width:calc(80px*var(--k));text-align:center;flex:none}
+.row .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .an{font-size:.7em;color:#666;font-weight:700;flex:none;max-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .ad{flex:none;min-width:calc(90px*var(--k));text-align:center;border-radius:999px;color:#fff;background:var(--gray);font-size:.8em;padding:0 10px}
+.row .ad.p3{background:var(--pink)}.row .ad.p2{background:var(--mint)}.row .ad.p1{background:#4a7bd8}
+.row .tot{flex:none;min-width:calc(110px*var(--k));text-align:right}
+.row.g1{background:#ffe48a}.row.g2{background:#eef0f5}.row.g3{background:#f6d7b8}
+#s-score.fin .row{font-size:calc(42px*var(--k))}
+
+/* 操作バー */
+#ctl{position:fixed;left:0;right:0;bottom:0;background:rgba(16,16,48,.92);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;
+  opacity:.18;transition:opacity .2s;z-index:50;font-size:15px}
+#ctl:hover,#ctl:focus-within{opacity:1}
+#ctl button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;background:#fff;color:var(--navy)}
+#ctl button.main{background:var(--pink);color:#fff}
+#ctl input{font:inherit;padding:8px 10px;border-radius:8px;border:0;width:420px}
+#ctl .sp{flex:1}
+#netst{font-size:13px;color:#8f8}
+#netst.bad{color:#f88}
+
+/* 設定 */
+#setDlg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;display:flex;align-items:center;justify-content:center}
+#setDlg .in{background:#fff;border-radius:16px;width:min(760px,94vw);max-height:92vh;overflow:auto;padding:24px 28px;font-size:15px}
+#setDlg h2{font-size:22px;margin-bottom:14px}
+#setDlg h3{font-size:16px;margin:18px 0 6px}
+#setDlg textarea{width:100%;height:200px;font:inherit;padding:8px;border:1px solid #bbb;border-radius:8px}
+#setDlg input[type=text],#setDlg input[type=number]{font:inherit;padding:6px 8px;border:1px solid #bbb;border-radius:8px}
+#setDlg .note{font-size:13px;color:#777;margin-top:4px}
+#setDlg button{font:inherit;font-weight:700;border:1px solid #bbb;border-radius:8px;padding:8px 14px;cursor:pointer;background:#f4f4f8;margin:4px 4px 0 0}
+#setDlg button.main{background:var(--pink);color:#fff;border-color:var(--pink)}
+#setDlg button.danger{color:#c22}
+#setDlg .pl{display:flex;flex-wrap:wrap;gap:6px}
+#setDlg .pl span{background:#f1f1f6;border-radius:999px;padding:3px 6px 3px 12px}
+#setDlg .pl button{padding:0 8px;margin:0;border:0;background:none;color:#c22}
+
+/* ================= スマホ ================= */
+body.cl{background:var(--cream);background-image:radial-gradient(#f2d98f 2px,transparent 2.5px);background-size:26px 26px;min-height:100%}
+#cl{max-width:480px;margin:0 auto;padding:14px 14px 40px}
+.cname{font-size:14px;font-weight:700;color:#666;text-align:right;margin-bottom:8px}
+.cbox{background:#fff;border:3px solid var(--navy);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:5px 5px 0 var(--navy);text-align:center}
+.ctitle{font-size:44px;font-weight:900}
+.ctitle .p{color:var(--pink)}
+.csub{font-size:15px;color:#555;margin-top:8px;line-height:1.6}
+.cbig{font-size:24px;font-weight:900}
+.codai{font-size:26px;font-weight:900;line-height:1.4;word-break:break-word}
+.cqno{display:inline-block;background:var(--navy);color:#fff;border-radius:999px;padding:2px 14px;font-size:14px;font-weight:700;margin-bottom:8px}
+.cin{width:100%;font:inherit;font-size:24px;font-weight:700;padding:12px;border:3px solid var(--navy);border-radius:12px;margin-top:12px;text-align:center}
+.cbtn{width:100%;font:inherit;font-size:20px;font-weight:900;padding:14px;border:0;border-radius:12px;margin-top:12px;background:var(--pink);color:#fff;cursor:pointer}
+.cbtn:disabled{background:#bbb}
+.cbtn.sec{background:#fff;color:var(--navy);border:3px solid var(--navy)}
+.cerr{color:#d22;font-weight:700;font-size:15px;margin-top:8px;min-height:1em}
+.ctimer{font-size:44px;font-weight:900;color:var(--pink)}
+.ctimer.low{color:#d22}
+.cans{font-size:34px;font-weight:900;margin:6px 0;word-break:break-all}
+.cres{font-size:40px;font-weight:900;margin:6px 0}
+.cres.p3{color:var(--pink)}.cres.p2{color:var(--mint)}.cres.p1{color:#4a7bd8}.cres.p0{color:var(--gray)}
+.ckv{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:8px 2px;font-size:16px}
+.ckv b{font-size:22px}
+.cptab{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;font-size:15px;font-weight:700}
+.cptab div{border:2px solid var(--navy);border-radius:10px;padding:6px}
+.cptab .best{background:var(--pink);color:#fff}
+.cnet{position:fixed;inset:0;background:rgba(255,255,255,.95);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+.cnet button{font:inherit;font-size:18px;font-weight:900;padding:12px 30px;border-radius:12px;border:0;background:var(--pink);color:#fff}
+</style>
+</head>
+<body>
+<script>
+/* ============================================================
+   あとひとり ― 自分と「あと一人」だけ同じ答えを書いたら勝ち
+   PC：このHTMLをそのまま開く（会場画面・ホスト）
+   スマホ：QRから ?host=xxx 付きで開く（回答）
+   得点：同じ答えが 2人→3点 / 3人→2点 / 4人以上→1点 / 1人→0点
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=(n=8)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
+function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn(e)}}
+const STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun2.l.google.com:19302'}];
+
+const DEF_S={odai:'',limit:30,baseURL:'https://fujiharakentaro.github.io/riddle/atohitori.html'};
+// 最初から入っているお題（初回に設定のお題リストへ入る）
+const DEF_ODAI=['くだものといえば？','おにぎりの具といえば？','寿司ネタといえば？','ラーメンの味といえば？','鍋に入れる具といえば？','カレーに入れる具といえば？',
+  '赤いものといえば？','黄色いものといえば？','丸いものといえば？','冷たいものといえば？','夏といえば？','冬といえば？','お正月といえば？','運動会の種目といえば？',
+  '動物園にいる動物といえば？','海にいる生きものといえば？','虫といえば？','鳥といえば？','花といえば？','野菜といえば？','お菓子といえば？','アイスの味といえば？',
+  '朝ごはんに食べるものといえば？','コンビニで買うものといえば？','遊園地の乗りものといえば？','スポーツといえば？','楽器といえば？','文房具といえば？','台所にあるものといえば？',
+  'お風呂にあるものといえば？','かばんに入れるものといえば？','学校の教科といえば？','雨の日に使うものといえば？','乗りものといえば？','色といえば？','都道府県といえば？',
+  '日本の山といえば？','昔話といえば？','お祭りの屋台といえば？','誕生日にもらってうれしいものといえば？','ペットにしたい動物といえば？','焼き鳥のメニューといえば？'];
+const PTS=n=>n===2?3:n===3?2:n>=4?1:0;
+// ひらがな化：全角半角をそろえ、カタカナはひらがなに、空白は消す
+function hira(s){
+  return String(s||'').normalize('NFKC').replace(/[\s\u3000]/g,'')
+    .replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+}
+const validHira=s=>/^[ぁ-ゖー]{1,20}$/.test(s);
+
+const params=new URLSearchParams(location.search);
+const HOST_ID=params.get('host');
+let S=Object.assign({},DEF_S,load('ath_settings',{}));
+// 初回は内蔵のお題を設定のリストに入れておく（以後は設定画面で自由に消したり足したりできる）
+if(!S.odaiInit){if(!String(S.odai||'').trim())S.odai=DEF_ODAI.join('\n');S.odaiInit=true}
+
+if(HOST_ID)initClient();else initHost();
+
+/* ==================================================================
+   会場（PC・ホスト）
+   ================================================================== */
+function initHost(){
+  document.body.className='host';
+  const ptab=`<div class="ptab"><div class="best">2人<small>3点</small></div><div>3人<small>2点</small></div><div>4人以上<small>1点</small></div><div>1人だけ<small>0点</small></div></div>`;
+  document.body.insertAdjacentHTML('beforeend',`
+  <div id="stageWrap"><div id="stage">
+    <div class="scr" id="s-title">
+      <div class="lt">
+        <div class="logo">あと<span class="p">ひとり</span></div>
+        <div class="sub">自分と、<b>あと１人だけ</b>同じ答えを書こう！</div>
+        ${ptab}
+        <div class="plh">参加者 <b id="pcount">0</b> 人</div>
+        <div class="chips" id="pchips" style="flex:1"></div>
+      </div>
+      <div class="rt">
+        <div class="qrbox"><div id="qrBig"></div></div>
+        <div class="cap">スマホで読み取って参加</div>
+        <div class="url" id="urlTxt"></div>
+      </div>
+    </div>
+    <div class="scr" id="s-q">
+      <div class="qno" id="qNo"></div>
+      <div class="odai" id="qOdai"></div>
+      <div class="bot">
+        <div class="timer" id="qTimer"></div>
+        <div class="cnt">回答<br><b id="qCnt">0</b> / <span id="qAll">0</span>人</div>
+        <div class="chips" id="qChips"></div>
+      </div>
+    </div>
+    <div class="scr" id="s-rev">
+      <div class="rhead"><div class="qno" id="rNo"></div><div class="od" id="rOdai"></div><div class="meta" id="rMeta"></div></div>
+      <div id="board"></div>
+    </div>
+    <div class="scr" id="s-score">
+      <div class="tt" id="scTitle"></div>
+      <div id="rows"></div>
+    </div>
+  </div></div>
+  <div id="ctl">
+    <span id="ctlBtns" style="display:flex;gap:10px;align-items:center"></span>
+    <span class="sp"></span>
+    <span id="netst" class="bad">接続準備中…</span>
+    <button id="setBtn">設定</button>
+  </div>
+  <div id="setDlg" class="hidden"><div class="in" id="setIn"></div></div>`);
+
+  // ---------- 画面の拡大縮小 ----------
+  function fitStage(){const s=Math.min(innerWidth/1920,innerHeight/1080);$('#stage').style.transform=`scale(${s})`}
+  addEventListener('resize',fitStage);fitStage();
+
+  // ---------- 状態 ----------
+  function freshGame(){return{players:{},phase:'title',round:0,odai:'',startAt:0,limit:S.limit,subs:{},groups:[],steps:[],step:0,scored:false,history:[],used:[],cand:null}}
+  let G=Object.assign(freshGame(),load('ath_game',{}));
+  const saveG=()=>store('ath_game',G);
+  if(!Array.isArray(G.used))G.used=[];
+  const userList=()=>String(S.odai||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const odaiList=userList;
+  const restOdai=()=>odaiList().filter(x=>!G.used.includes(x));
+  // 使っていないお題からランダムに1つ（全部使ったら最初から）
+  function pickOdai(not){
+    let pool=restOdai();if(!pool.length)pool=odaiList();
+    if(pool.length>1&&not)pool=pool.filter(x=>x!==not);
+    return pool[Math.floor(Math.random()*pool.length)]||'';
+  }
+  const elapsed=()=>G.startAt?(Date.now()-G.startAt)/1000:0;
+  const remain=()=>Math.max(0,G.limit-elapsed());
+
+  function totals(){const T={};Object.keys(G.players).forEach(p=>T[p]=0);G.history.forEach(h=>Object.entries(h.pts).forEach(([p,n])=>{if(p in T)T[p]+=n}));return T}
+  function ranking(){
+    const T=totals();
+    const arr=Object.keys(G.players).map(pid=>({pid,name:G.players[pid].name,tot:T[pid]})).sort((a,b)=>b.tot-a.tot||G.players[a.pid].at-G.players[b.pid].at);
+    let last=null,rk=0;arr.forEach((x,i)=>{if(x.tot!==last){rk=i+1;last=x.tot}x.rank=rk});
+    return arr;
+  }
+  const groupOf=pid=>G.groups.find(g=>g.pids.includes(pid));
+  const stepIdx=g=>g.n===1?G.steps.findIndex(s=>s.kind==='solo'):G.steps.findIndex(s=>s.ans===g.ans);
+  const revealed=g=>{const i=stepIdx(g);return i>=0&&i<G.step};
+
+  // ---------- 進行 ----------
+  function startQuestion(text){
+    text=String(text||'').trim();if(!text){alert('お題を入れてください');return}
+    if(!G.used.includes(text))G.used.push(text);G.cand=null;
+    Object.assign(G,{round:G.round+1,odai:text,phase:'question',startAt:Date.now(),limit:+S.limit||30,subs:{},groups:[],steps:[],step:0,scored:false});
+    saveG();render();broadcast();
+  }
+  function closeQ(){
+    if(G.phase!=='question')return;
+    const m={};
+    Object.entries(G.subs).forEach(([pid,s])=>{if(G.players[pid])(m[s.ans]=m[s.ans]||[]).push(pid)});
+    G.groups=Object.entries(m).map(([ans,pids])=>({ans,n:pids.length,pids:pids.sort((a,b)=>G.subs[a].t-G.subs[b].t)}));
+    const by=f=>G.groups.filter(f);
+    const solo=by(g=>g.n===1),big=by(g=>g.n>=4).sort((a,b)=>b.n-a.n),three=by(g=>g.n===3),two=by(g=>g.n===2);
+    G.steps=[];if(solo.length)G.steps.push({kind:'solo'});
+    [...big,...three,...two].forEach(g=>G.steps.push({kind:'g',ans:g.ans}));
+    G.step=0;G.phase='closed';saveG();render();broadcast();
+  }
+  function revealNext(all){
+    if(G.phase==='closed')G.phase='reveal';
+    if(G.step<G.steps.length){G.step=all?G.steps.length:G.step+1;saveG();render();broadcast()}
+    else toScore();
+  }
+  function toScore(){
+    if(!G.scored){
+      const pts={},ans={};
+      Object.keys(G.players).forEach(pid=>{const g=groupOf(pid);pts[pid]=g?PTS(g.n):0;if(G.subs[pid])ans[pid]=G.subs[pid].ans});
+      G.history.push({round:G.round,odai:G.odai,pts,ans});G.scored=true;
+    }
+    G.step=G.steps.length;G.phase='score';saveG();render();broadcast();
+  }
+  function next(){
+    const ph=G.phase;
+    if(ph==='title'||ph==='score')startQuestion($('#odIn')&&$('#odIn').value);
+    else if(ph==='question')closeQ();
+    else if(ph==='closed'||ph==='reveal')revealNext(false);
+    else if(ph==='final'){G.phase='title';saveG();render();broadcast()}
+  }
+
+  // ---------- 通信 ----------
+  let peer=null,conns={},hostURL='',netOK=false;
+  function startPeer(){
+    let id=load('ath_hostid',null);if(!id){id='atohitori-'+uid();store('ath_hostid',id)}
+    const p=peer=new Peer(id,{config:{iceServers:STUN}});
+    p.on('open',pid=>{if(p!==peer)return;netOK=true;hostURL=joinBase()+'?host='+encodeURIComponent(pid);renderQR();netStat('接続OK')});
+    p.on('error',e=>{
+      if(p!==peer||e.type==='peer-unavailable')return;
+      netOK=false;
+      if(e.type==='unavailable-id'){netStat('再接続中…（前の接続が残っています）');setTimeout(()=>{if(p!==peer)return;try{p.destroy()}catch(_){}startPeer()},3000)}
+      else{netStat('通信エラー（'+e.type+'）再接続中…');setTimeout(()=>{if(p===peer&&p.disconnected&&!p.destroyed){try{p.reconnect()}catch(_){}}},3000)}
+    });
+    p.on('disconnected',()=>{if(p!==peer)return;netOK=false;netStat('再接続中…');setTimeout(()=>{if(p===peer&&!p.destroyed){try{p.reconnect()}catch(_){}}},2000)});
+    p.on('connection',c=>{
+      conns[c.connectionId]={conn:c,pid:null};
+      c.on('data',d=>onData(c,d));
+      const gone=()=>{delete conns[c.connectionId];renderPlayers()};
+      c.on('close',gone);c.on('error',gone);
+    });
+  }
+  function joinBase(){
+    if(location.protocol==='http:'||location.protocol==='https:')return location.href.split(/[?#]/)[0];
+    return S.baseURL||location.href.split(/[?#]/)[0];
+  }
+  function netStat(m){const n=$('#netst');n.textContent=m;n.classList.toggle('bad',!netOK)}
+  const isOnline=pid=>Object.values(conns).some(r=>r.pid===pid);
+  function send(c,m){try{if(c.open)c.send(m)}catch(e){}}
+  function sendView(r){if(r.pid)send(r.conn,{t:'view',v:playerView(r.pid)})}
+  function sendViewTo(pid){Object.values(conns).forEach(r=>{if(r.pid===pid)sendView(r)})}
+  function broadcast(){Object.values(conns).forEach(sendView)}
+  const cleanName=n=>String(n||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,12)||'名無し';
+  function uniqName(n,self){let name=n,i=2;while(Object.entries(G.players).some(([id,p])=>id!==self&&p.name===name))name=n+'('+(i++)+')';return name}
+
+  function onData(c,d){
+    const r=conns[c.connectionId];if(!r||!d)return;
+    if(d.t==='join'){
+      const pid=String(d.pid||'').slice(0,40);if(!pid)return;
+      if(!G.players[pid]){
+        if(d.rejoinOnly){send(c,{t:'view',v:{known:false}});return}
+        G.players[pid]={name:uniqName(cleanName(d.name),pid),at:Date.now()};saveG();
+      }
+      r.pid=pid;sendView(r);renderPlayers();return;
+    }
+    if(!r.pid||!G.players[r.pid])return;
+    if(d.t==='ans'){
+      const pid=r.pid,a=hira(d.ans);
+      if(G.phase==='question'&&d.round===G.round&&validHira(a)&&elapsed()<=G.limit+0.5){
+        G.subs[pid]={ans:a,t:Math.round(elapsed()*100)/100};saveG();renderQ();
+      }
+      sendViewTo(pid);
+    }
+  }
+
+  function playerView(pid){
+    const p=G.players[pid];if(!p)return{known:false};
+    const v={known:true,name:p.name,phase:G.phase,round:G.round,odai:G.odai,limit:G.limit,remain:remain()};
+    const s=G.subs[pid];v.my=s?{ans:s.ans}:null;
+    if(G.phase==='reveal'||G.phase==='closed'||G.phase==='score'){
+      const g=groupOf(pid);
+      if(G.phase==='score'||(g&&revealed(g)))v.res=g?{n:g.n,pts:PTS(g.n)}:{n:0,pts:0};
+    }
+    if(G.history.length&&(G.phase==='title'||G.phase==='score'||G.phase==='final'||G.scored)){
+      const R=ranking(),me=R.find(x=>x.pid===pid);if(me){v.total=me.tot;v.rank=me.rank;v.tn=R.length}
+    }
+    return v;
+  }
+
+  // ---------- 描画 ----------
+  function show(id){document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===id))}
+  function renderQR(){
+    const el=$('#qrBig');el.innerHTML='';
+    if(hostURL){try{new QRCode(el,{text:hostURL,width:470,height:470,correctLevel:QRCode.CorrectLevel.M})}catch(e){el.textContent=hostURL}}
+    $('#urlTxt').textContent=hostURL;
+  }
+  function renderPlayers(){
+    const ids=Object.keys(G.players);
+    $('#pcount').textContent=ids.length;
+    $('#pchips').innerHTML=ids.map(id=>`<span class="chip ${isOnline(id)?'':'off'}">${esc(G.players[id].name)}</span>`).join('');
+    if(G.phase==='question')renderQ();
+  }
+  function renderQ(){
+    if(G.phase!=='question')return;
+    const ids=Object.keys(G.players),n=ids.filter(id=>G.subs[id]).length;
+    $('#qCnt').textContent=n;$('#qAll').textContent=ids.length;
+    $('#qChips').innerHTML=ids.map(id=>`<span class="chip ${G.subs[id]?'done':''}">${esc(G.players[id].name)}</span>`).join('');
+  }
+  function fitOdai(){
+    const el=$('#qOdai');let f=150;el.style.fontSize=f+'px';
+    while((el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)&&f>40){f-=6;el.style.fontSize=f+'px'}
+  }
+  function fitK(el,min){let k=1;el.style.setProperty('--k',k);while(el.scrollHeight>el.clientHeight+2&&k>min){k-=0.04;el.style.setProperty('--k',k.toFixed(2))}}
+
+  function renderBoard(){
+    $('#rNo').textContent='第'+G.round+'問';$('#rOdai').textContent=G.odai;
+    const nAns=Object.keys(G.subs).filter(p=>G.players[p]).length;
+    $('#rMeta').textContent=`${nAns}人が回答 ／ 答え ${G.groups.length}種類`;
+    const b=$('#board');
+    if(!G.groups.length){b.innerHTML='<div class="empty">回答がありませんでした</div>';return}
+    const cur=G.steps[G.step-1];
+    const secs=[
+      {cls:'s1',lab:'1人だけ',pt:0,gs:G.groups.filter(g=>g.n===1)},
+      {cls:'s4',lab:'4人以上',pt:1,gs:G.groups.filter(g=>g.n>=4).sort((a,b)=>b.n-a.n)},
+      {cls:'s3',lab:'3人',pt:2,gs:G.groups.filter(g=>g.n===3)},
+      {cls:'s2',lab:'ピッタリ2人',pt:3,gs:G.groups.filter(g=>g.n===2)},
+    ].filter(s=>s.gs.length);
+    b.innerHTML=secs.map(s=>{
+      let body;
+      if(s.cls==='s1'){
+        const open=revealed(s.gs[0]),isNew=open&&cur&&cur.kind==='solo';
+        body=open?`<div class="solo ${isNew?'new':''}">${s.gs.map(g=>`<span>${esc(g.ans)}<i>${esc(G.players[g.pids[0]].name)}</i></span>`).join('')}</div>`
+                 :`<div class="card hid"><div class="a">？ × ${s.gs.length}</div></div>`;
+      }else{
+        body=s.gs.map(g=>{
+          if(!revealed(g))return`<div class="card hid"><div class="a">？</div></div>`;
+          const isNew=cur&&cur.kind==='g'&&cur.ans===g.ans;
+          return`<div class="card ${isNew?'new':''}"><div class="a">${esc(g.ans)}<span class="n">${g.n}人</span></div><div class="nm">${g.pids.map(p=>esc(G.players[p].name)).join('・')}</div></div>`;
+        }).join('');
+      }
+      return`<div class="sec ${s.cls}"><div class="sh">${s.lab}<small>${s.pt}点</small></div><div class="cards">${body}</div></div>`;
+    }).join('');
+    fitK(b,0.4);
+  }
+  function renderScore(fin){
+    const sc=$('#s-score');sc.classList.toggle('fin',!!fin);
+    const h=G.history[G.history.length-1];
+    $('#scTitle').innerHTML=fin?'最終結果':`第${G.round}問の結果<small>${esc(G.odai)}</small>`;
+    const R=ranking(),el=$('#rows');
+    const cols=R.length>24?3:R.length>11?2:1;
+    el.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+    if(cols===1){el.style.width='1200px';el.style.margin='0 auto'}else{el.style.width='';el.style.margin=''}
+    el.innerHTML=R.map(x=>{
+      const g=x.rank<=3?'g'+x.rank:'';
+      const ad=!fin&&h?`<span class="an">${esc(h.ans[x.pid]||'—')}</span><span class="ad p${h.pts[x.pid]||0}">+${h.pts[x.pid]||0}</span>`:'';
+      return`<div class="row ${fin?g:''}"><span class="rk">${x.rank}位</span><span class="nm">${esc(x.name)}</span>${ad}<span class="tot">${x.tot}点</span></div>`;
+    }).join('');
+    fitK(el,0.45);
+  }
+  function renderCtl(){
+    const ph=G.phase,c=$('#ctlBtns');
+    if(ph==='title'||ph==='score'){
+      if(!G.cand||G.used.includes(G.cand)){G.cand=pickOdai();saveG()}
+      c.innerHTML=`<span>お題（残り${restOdai().length}/${odaiList().length}）</span><input id="odIn" placeholder="お題を入力" value="${esc(G.cand)}">
+        <button id="cRnd">別のお題</button><button class="main" id="cGo">出題 ▶</button>${ph==='score'?'<button id="cFin">最終結果へ</button>':''}`;
+      $('#cGo').onclick=()=>startQuestion($('#odIn').value);
+      $('#cRnd').onclick=()=>{G.cand=pickOdai(G.cand);saveG();$('#odIn').value=G.cand};
+      $('#odIn').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();startQuestion($('#odIn').value)}};
+      if($('#cFin'))$('#cFin').onclick=()=>{G.phase='final';saveG();render();broadcast()};
+    }else if(ph==='question'){
+      c.innerHTML=`<button class="main" id="cClose">締め切る</button><span>（時間切れで自動で締め切ります）</span>`;
+      $('#cClose').onclick=closeQ;
+    }else if(ph==='closed'||ph==='reveal'){
+      const done=G.step>=G.steps.length;
+      c.innerHTML=done?`<button class="main" id="cSc">得点へ ▶</button>`:`<button class="main" id="cNx">めくる ▶</button><button id="cAll">全部めくる</button><span>${G.step}/${G.steps.length}</span>`;
+      if(done)$('#cSc').onclick=toScore;else{$('#cNx').onclick=()=>revealNext(false);$('#cAll').onclick=()=>revealNext(true)}
+    }else if(ph==='final'){
+      c.innerHTML=`<button id="cBack">参加画面へ戻る</button>`;
+      $('#cBack').onclick=()=>{G.phase='title';saveG();render();broadcast()};
+    }
+  }
+  let lastPh='';
+  function render(){
+    const ph=G.phase;
+    if(ph==='title'){show('s-title');renderQR();renderPlayers()}
+    else if(ph==='question'){show('s-q');$('#qNo').textContent='第'+G.round+'問';$('#qOdai').textContent=G.odai;$('#qTimer').classList.remove('up');tick();renderQ();fitOdai()}
+    else if(ph==='closed'||ph==='reveal'){show('s-rev');renderBoard()}
+    else if(ph==='score')renderScore(false);
+    else if(ph==='final')renderScore(true);
+    if(ph==='score'||ph==='final')show('s-score');
+    if(ph!==lastPh||!['title','score'].includes(ph))renderCtl();
+    lastPh=ph;
+  }
+  function tick(){
+    if(G.phase!=='question')return;
+    const r=remain(),t=$('#qTimer');
+    t.textContent=Math.ceil(r);
+    if(r<=0)closeQ();
+  }
+  setInterval(tick,200);
+
+  // キーボード：スペース / Enter / → で次へ
+  document.addEventListener('keydown',e=>{
+    if(!$('#setDlg').classList.contains('hidden'))return;
+    const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;
+    if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();next()}
+  });
+
+  // ---------- 設定 ----------
+  function openSet(){
+    const ids=Object.keys(G.players);
+    $('#setIn').innerHTML=`<h2>設定</h2>
+      <h3>お題リスト（1行に1問）</h3><textarea id="sOdai">${esc(S.odai)}</textarea>
+      <div class="note">この中から、まだ出していないお題をランダムに選んで出題欄に入れます（「別のお題」で引き直し、その場で打ち込んで出題もOK）。<br>いらないお題は行ごと消して「保存して閉じる」。 <button data-s="defOdai">最初から入っているお題に戻す</button></div>
+      <div class="note">使ったお題：${G.used.length}問 <button data-s="resetUsed">使ったお題をリセット</button></div>
+      <h3>制限時間（秒）</h3><input type="number" id="sLim" min="5" max="600" value="${S.limit}" style="width:100px">
+      <h3>参加URL（ファイルを直接開いたとき用）</h3><input type="text" id="sBase" value="${esc(S.baseURL)}" style="width:100%">
+      <div class="note">今の参加URL：${esc(hostURL||'（接続準備中）')}</div>
+      <div style="margin-top:14px"><button class="main" data-s="save">保存して閉じる</button><button data-s="close">閉じる</button></div>
+      <h3>参加者（${ids.length}人）</h3><div class="pl">${ids.map(id=>`<span>${esc(G.players[id].name)}<button data-kick="${id}">×</button></span>`).join('')||'まだいません'}</div>
+      <h3>やり直し</h3>
+      <button data-s="undoQ">今の問題を取り消す</button>
+      <button data-s="resetScore">得点だけリセット</button>
+      <button class="danger" data-s="resetAll">参加者も含めて全部リセット</button>
+      <button class="danger" data-s="newId">参加QRを作り直す</button>`;
+    $('#setDlg').classList.remove('hidden');
+  }
+  $('#setBtn').onclick=openSet;
+  $('#setIn').onclick=e=>{
+    const k=e.target.closest('[data-kick]');
+    if(k){const id=k.dataset.kick;if(confirm(`${G.players[id].name} を参加者から削除しますか？`)){delete G.players[id];delete G.subs[id];saveG();Object.values(conns).forEach(r=>{if(r.pid===id){send(r.conn,{t:'view',v:{known:false}});r.pid=null}});render();openSet()}return}
+    const b=e.target.closest('[data-s]');if(!b)return;const c=b.dataset.s;
+    if(c==='close')$('#setDlg').classList.add('hidden');
+    else if(c==='save'){
+      S.odai=$('#sOdai').value;S.limit=Math.max(5,Math.min(600,+$('#sLim').value||30));
+      const base=$('#sBase').value.trim(),bc=base!==S.baseURL;S.baseURL=base;store('ath_settings',S);
+      G.cand=null;saveG();
+      if(bc&&peer&&peer.id)hostURL=joinBase()+'?host='+encodeURIComponent(peer.id);
+      $('#setDlg').classList.add('hidden');lastPh='';render();
+    }
+    else if(c==='undoQ'){
+      if(!G.round||G.phase==='title'||G.phase==='final'){alert('取り消す問題がありません');return}
+      if(confirm(`第${G.round}問「${G.odai}」を取り消して、出題前に戻します。`)){
+        if(G.scored)G.history.pop();
+        G.used=G.used.filter(x=>x!==G.odai);G.cand=G.odai;
+        Object.assign(G,{round:G.round-1,phase:G.history.length?'score':'title',subs:{},groups:[],steps:[],step:0,scored:true});
+        if(G.history.length){const h=G.history[G.history.length-1];G.odai=h.odai}
+        saveG();$('#setDlg').classList.add('hidden');lastPh='';render();broadcast();
+      }
+    }
+    else if(c==='defOdai'){if(confirm('お題リストを最初から入っているお題（'+DEF_ODAI.length+'問）に戻します。今のリストは消えます。'))$('#sOdai').value=DEF_ODAI.join('\n')}
+    else if(c==='resetUsed'){G.used=[];G.cand=null;saveG();lastPh='';render();openSet()}
+    else if(c==='resetScore'){if(confirm('得点と問題の記録を消します（参加者はそのまま）。')){const pl=G.players;G=freshGame();G.players=pl;saveG();$('#setDlg').classList.add('hidden');lastPh='';render();broadcast()}}
+    else if(c==='resetAll'){if(confirm('参加者・得点・回答をすべて消します。スマホは参加し直しになります。')){G=freshGame();saveG();Object.values(conns).forEach(r=>{send(r.conn,{t:'view',v:{known:false}});r.pid=null});$('#setDlg').classList.add('hidden');lastPh='';render()}}
+    else if(c==='newId'){if(confirm('参加用QRを新しくします。今つながっているスマホは読み取り直しが必要です。')){localStorage.removeItem('ath_hostid');const o=peer;peer=null;try{o&&o.destroy()}catch(_){}conns={};hostURL='';renderQR();setTimeout(startPeer,200);$('#setDlg').classList.add('hidden')}}
+  };
+
+  render();startPeer();
+  setInterval(()=>{if(G.phase==='title')renderPlayers()},2000);
+}
+
+/* ==================================================================
+   スマホ（回答者）
+   ================================================================== */
+function initClient(){
+  document.body.className='cl';
+  document.body.innerHTML='<div id="cl"></div><div class="cnet hidden" id="cnet"><h2>接続が切れました</h2><button id="reconBtn">再接続する</button><div style="font-size:14px">自動でも再接続を試みています…</div></div>';
+  const KP='ath_pid_'+HOST_ID,KN='ath_name';
+  let pid=load(KP,null),name=load(KN,''),rejoin=!!pid;
+  let peer=null,conn=null,ok=false,retryT=0,openT=0,v=null,deadline=0,curRound=null,pending=null,draft='',editing=false,err='';
+  const root=$('#cl');
+
+  function connect(){
+    clearTimeout(retryT);
+    if(!peer||peer.destroyed){
+      const p=peer=new Peer({config:{iceServers:STUN}});
+      p.on('open',()=>{if(p===peer)openConn()});
+      p.on('error',e=>{if(p!==peer)return;setOK(false);if(e.type!=='peer-unavailable'&&(p.destroyed||!p.open)){try{p.destroy()}catch(_){}peer=null}retry()});
+      p.on('disconnected',()=>{if(p!==peer)return;try{p.reconnect()}catch(_){}});
+    }else if(peer.open)openConn();
+    else retry();
+  }
+  function retry(){clearTimeout(retryT);retryT=setTimeout(connect,2500)}
+  function setOK(x){ok=x;$('#cnet').classList.toggle('hidden',ok||!pid);const g=$('#go');if(g&&!g.dataset.busy){g.disabled=!ok;g.textContent=ok?'参加する':'接続中...'}}
+  function openConn(){
+    try{if(conn)conn.close()}catch(_){}
+    const c=conn=peer.connect(HOST_ID,{reliable:true});
+    clearTimeout(openT);openT=setTimeout(()=>{if(c===conn&&!c.open){try{c.close()}catch(_){}retry()}},8000);
+    c.on('open',()=>{if(c!==conn)return;clearTimeout(openT);setOK(true);sendJoin()});
+    c.on('data',d=>{if(c===conn)onData(d)});
+    const lost=()=>{if(c!==conn)return;setOK(false);retry()};
+    c.on('close',lost);c.on('error',lost);
+  }
+  function sendJoin(){if(pid&&name&&conn&&conn.open)conn.send({t:'join',pid,name,rejoinOnly:rejoin})}
+  function sendMsg(m){try{if(conn&&conn.open){conn.send(m);return true}}catch(e){}return false}
+  $('#reconBtn').onclick=()=>{try{peer&&peer.destroy()}catch(_){}peer=null;connect()};
+
+  function onData(d){
+    if(!d||d.t!=='view')return;
+    if(!d.v.known){
+      localStorage.removeItem(KP);pid=null;rejoin=false;v=null;setOK(ok);
+      joinForm('もう一度参加してください');return;
+    }
+    rejoin=true;
+    const nv=d.v;
+    if(nv.phase==='question'&&nv.round!==curRound){curRound=nv.round;deadline=Date.now()+nv.remain*1000;draft='';editing=false;pending=null;err=''}
+    if(pending){
+      if(nv.phase==='question'&&nv.round===pending.round){if(nv.my&&nv.my.ans===pending.ans)pending=null;else sendMsg(pending)}
+      else pending=null;
+    }
+    const keepInput=v&&v.phase==='question'&&nv.phase==='question'&&v.round===nv.round&&$('#ain')&&(!nv.my||editing)&&!pending;
+    v=nv;
+    if(keepInput)return;   // 入力中の画面は作り直さない
+    render();
+  }
+
+  function joinForm(msg){
+    root.innerHTML=`<div class="cbox" style="margin-top:30px">
+      <div class="ctitle">あと<span class="p">ひとり</span></div>
+      <div class="csub">名前を入れて参加してください</div>
+      ${msg?`<div class="cerr">${esc(msg)}</div>`:''}
+      <input class="cin" id="nm" maxlength="12" placeholder="名前（12文字まで）" value="${esc(name)}" autocomplete="off">
+      <button class="cbtn" id="go" disabled>接続中...</button></div>`;
+    const go=()=>{
+      const n=$('#nm').value.trim();if(!n){$('#nm').focus();return}
+      name=n.slice(0,12);store(KN,name);if(!pid){pid='u'+uid();store(KP,pid)}
+      rejoin=false;$('#go').dataset.busy='1';$('#go').disabled=true;$('#go').textContent='参加しています…';
+      if(conn&&conn.open)sendJoin();else connect();
+    };
+    $('#go').onclick=go;$('#nm').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go()};
+    setOK(ok);
+  }
+  function wait(msg){root.innerHTML=`<div class="cbox" style="margin-top:30px"><div class="cbig">${esc(msg)}</div></div>`}
+
+  const head=()=>`<div class="cname">${esc(v.name)}</div>`;
+  const ptab=`<div class="cptab"><div class="best">2人 → 3点</div><div>3人 → 2点</div><div>4人以上 → 1点</div><div>1人だけ → 0点</div></div>`;
+  const totalBox=()=>v.total!=null?`<div class="cbox"><div class="ckv"><span>合計</span><b>${v.total}点</b></div><div class="ckv" style="border:none"><span>現在の順位</span><b>${v.rank}位 / ${v.tn}人</b></div></div>`:'';
+  const qHead=()=>`<div class="cbox"><div class="cqno">第${v.round}問</div><div class="codai">${esc(v.odai)}</div>`;
+  const resMsg=n=>n===2?'ピッタリ2人！':n===3?'3人一致':n>=4?n+'人一致':n===1?'ひとりだけ…':'未回答';
+  function resBox(){
+    const r=v.res;
+    if(!r)return`<div class="cbox"><div class="csub" style="margin-top:0">あなたの答え</div><div class="cans">${v.my?esc(v.my.ans):'<span style="color:#999">未回答</span>'}</div><div class="csub">発表をお待ちください…</div></div>`;
+    return`<div class="cbox"><div class="csub" style="margin-top:0">あなたの答え</div><div class="cans">${v.my?esc(v.my.ans):'<span style="color:#999">未回答</span>'}</div>
+      <div class="cres p${r.pts}">${resMsg(r.n)}</div><div class="cres p${r.pts}" style="font-size:52px">+${r.pts}点</div></div>`;
+  }
+  function render(){
+    if(!v)return;
+    const ph=v.phase;
+    if(ph==='title'){root.innerHTML=head()+`<div class="cbox"><div class="ctitle">あと<span class="p">ひとり</span></div><div class="cbig" style="margin-top:12px">参加しました！</div>
+      <div class="csub">お題が出たら、<b>自分と「あと１人」だけ</b>が書きそうな答えを、<b>ひらがな</b>で書いてください。</div>${ptab}</div>`+totalBox()}
+    else if(ph==='question'){
+      if(v.my&&!editing&&!pending){
+        root.innerHTML=head()+qHead()+`<div class="ctimer" id="ct" style="margin-top:10px"></div></div>
+          <div class="cbox"><div class="csub" style="margin-top:0">送信した答え</div><div class="cans">${esc(v.my.ans)}</div>
+          <button class="cbtn sec" id="chg">答えを変える</button><div class="csub">時間内なら何度でも変えられます</div></div>`;
+        $('#chg').onclick=()=>{editing=true;draft=v.my.ans;render();const i=$('#ain');if(i)i.focus()};
+      }else if(pending){
+        root.innerHTML=head()+qHead()+`<div class="ctimer" id="ct" style="margin-top:10px"></div></div><div class="cbox"><div class="cans">${esc(pending.ans)}</div><div class="csub">送信中…</div></div>`;
+      }else{
+        root.innerHTML=head()+qHead()+`<div class="ctimer" id="ct" style="margin-top:10px"></div></div>
+          <div class="cbox"><input class="cin" id="ain" style="margin-top:0" placeholder="ひらがなで入力" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(draft)}">
+          <div class="cerr" id="aerr">${esc(err)}</div>
+          <button class="cbtn" id="sb">送信</button>${editing?'<button class="cbtn sec" id="cancel">やめる</button>':''}</div>`;
+        const inp=$('#ain');inp.oninput=()=>{draft=inp.value;if(err){err='';$('#aerr').textContent=''}};
+        const sub=()=>{
+          if(Date.now()>=deadline)return;
+          const a=hira(inp.value);
+          if(!a){inp.focus();return}
+          if(!validHira(a)){err=a.length>20?'20文字以内で入力してください':'ひらがな（と「ー」）だけで入力してください';$('#aerr').textContent=err;return}
+          inp.blur();pending={t:'ans',round:v.round,ans:a};editing=false;err='';sendMsg(pending);render();
+        };
+        $('#sb').onclick=sub;inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)sub()};
+        if($('#cancel'))$('#cancel').onclick=()=>{editing=false;err='';render()};
+      }
+      ctick();
+    }
+    else if(ph==='closed'||ph==='reveal'){root.innerHTML=head()+qHead()+`<div class="cbig" style="margin-top:10px">${ph==='closed'?'TIME UP!':'発表中…'}</div></div>`+resBox()}
+    else if(ph==='score'){root.innerHTML=head()+qHead()+`</div>`+resBox()+totalBox()}
+    else if(ph==='final'){
+      root.innerHTML=head()+`<div class="cbox"><div class="cbig">最終結果</div>
+        ${v.total!=null?`<div class="cres p3" style="margin-top:12px;font-size:56px">${v.rank}位</div><div class="csub">${v.tn}人中</div><div class="ckv" style="margin-top:10px;border:none"><span>合計</span><b style="font-size:30px">${v.total}点</b></div>`:''}
+        <div class="csub">ご参加ありがとうございました！</div></div>`;
+    }
+  }
+  function ctick(){
+    if(!v||v.phase!=='question')return;
+    const rm=Math.max(0,(deadline-Date.now())/1000),t=$('#ct');
+    if(t){t.textContent=Math.ceil(rm);t.classList.toggle('low',rm<=5)}
+    const sb=$('#sb');if(sb&&rm<=0){sb.disabled=true;sb.textContent='時間切れ'}
+  }
+  setInterval(ctick,200);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(!conn||!conn.open)){setOK(false);connect()}});
+
+  if(pid&&name){wait('接続しています…');connect()}
+  else{joinForm('');connect()}
+}
+</script>
+</body>
+</html>
